@@ -11,11 +11,14 @@
 零依赖，Python 3.8+ 标准库。
 """
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
 from datetime import datetime, timezone
+
+from audit_snapshot import file_extension, finding_fingerprint
 
 SKIP_DIRS = {
     ".git", ".svn", ".hg", "node_modules", "vendor", "dist", "build", "target",
@@ -53,7 +56,7 @@ def collect_files(root, max_bytes, include_globs, exclude_globs):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in filenames:
-            ext = os.path.splitext(name)[1].lower()
+            ext = file_extension(name)
             if ext in SKIP_EXT:
                 continue
             rel = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
@@ -66,14 +69,46 @@ def collect_files(root, max_bytes, include_globs, exclude_globs):
                 if os.path.getsize(path) > max_bytes:
                     continue
                 with open(path, "rb") as fh:
-                    if b"\x00" in fh.read(4096):
-                        continue
-                with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                    text = fh.read()
+                    raw = fh.read()
+                if b"\x00" in raw[:4096]:
+                    continue
+                text = raw.decode("utf-8", errors="replace")
             except (OSError, IOError):
                 continue
-            out.append({"rel": rel, "lang": LANG_BY_EXT.get(ext, ""),
+            out.append({"rel": rel, "lang": LANG_BY_EXT.get(ext, ""), "sha256": hashlib.sha256(raw).hexdigest(),
                         "text": text, "lines": text.splitlines()})
+    return out
+
+
+def collect_exact_files(root, max_bytes, include_globs, exclude_globs, exact_files):
+    """按明确文件清单读取，空清单表示不扫描，不能退化为全量遍历。"""
+    out = []
+    for rel in exact_files:
+        rel = str(rel).replace("\\", "/").lstrip("/")
+        if not rel or rel.startswith("../") or "/../" in rel:
+            continue
+        if any(fnmatch(rel, g) for g in exclude_globs):
+            continue
+        if include_globs and not any(fnmatch(rel, g) for g in include_globs):
+            continue
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
+            continue
+        ext = file_extension(rel)
+        if ext in SKIP_EXT:
+            continue
+        try:
+            if os.path.getsize(path) > max_bytes:
+                continue
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            if b"\x00" in raw[:4096]:
+                continue
+            text = raw.decode("utf-8", errors="replace")
+        except (OSError, IOError):
+            continue
+        out.append({"rel": rel, "lang": LANG_BY_EXT.get(ext, ""), "sha256": hashlib.sha256(raw).hexdigest(),
+                    "text": text, "lines": text.splitlines()})
     return out
 
 
@@ -113,6 +148,7 @@ def make_finding(rule, status, evidence, location=None, reason=None, note=None):
     }
     if location:
         f["location"] = location
+    f["fingerprint"] = finding_fingerprint(rule["id"], status, location)
     if reason:
         f["reason"] = reason
     if note:
@@ -315,6 +351,7 @@ def main():
     ap.add_argument("--vulns-json", help="lookup_vulns.py 产物（dependency 规则用）")
     ap.add_argument("--include", default="", help="只包含文件 glob，逗号分隔")
     ap.add_argument("--exclude", default="", help="排除文件 glob，逗号分隔")
+    ap.add_argument("--files-from", help="精确扫描文件清单（JSON 数组或含 scan_files 的 review_plan）；空数组表示不扫描")
     ap.add_argument("--max-bytes", type=int, default=5 * 1024 * 1024, help="跳过超大文件（默认5MB）")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
@@ -331,9 +368,19 @@ def main():
         if level_le(r["level"], args.level):
             rules.append(r)
 
-    files = collect_files(args.root, args.max_bytes,
-                          [g.strip() for g in args.include.split(",") if g.strip()],
-                          [g.strip() for g in args.exclude.split(",") if g.strip()])
+    include_globs = [g.strip() for g in args.include.split(",") if g.strip()]
+    exclude_globs = [g.strip() for g in args.exclude.split(",") if g.strip()]
+    exact_files = None
+    if args.files_from:
+        with open(args.files_from, "r", encoding="utf-8") as fh:
+            file_doc = json.load(fh)
+        exact_files = file_doc.get("scan_files", []) if isinstance(file_doc, dict) else file_doc
+        if not isinstance(exact_files, list):
+            raise ValueError("--files-from 必须是 JSON 数组或含 scan_files 数组的对象")
+    if exact_files is None:
+        files = collect_files(args.root, args.max_bytes, include_globs, exclude_globs)
+    else:
+        files = collect_exact_files(args.root, args.max_bytes, include_globs, exclude_globs, exact_files)
 
     findings = []
     seq = {}
@@ -365,6 +412,9 @@ def main():
             "spec_source": bank["meta"]["spec_source"],
             "level": args.level,
             "files_scanned": len(files),
+            "files": [f["rel"] for f in files],
+            "file_hashes": {f["rel"]: f["sha256"] for f in files},
+            "scope": "full" if exact_files is None and not include_globs else "partial",
             "summary": summary,
             "boundary": "只读初筛；证据与结论分离；未执行要落盘；不构成审计结论（规范3.2）",
         },

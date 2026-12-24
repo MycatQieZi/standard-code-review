@@ -240,7 +240,9 @@ def main():
         dt2 = run("deps_resolve.py", [FIXTURE], os.path.join(tmp, "deps_tree_notree.json"))
         check("deps 无 tree/mvn 时显式 not_executed", dt2.get("status") == "not_executed" and bool(dt2.get("reason")))
 
-        hs0 = run("history_secrets.py", [FIXTURE], os.path.join(tmp, "history_secrets.json"))
+        nonrepo = os.path.join(tmp, "nonrepo")
+        os.makedirs(nonrepo)
+        hs0 = run("history_secrets.py", [nonrepo], os.path.join(tmp, "history_secrets.json"))
         check("history 非 git 仓库显式 not_executed", hs0.get("status") == "not_executed")
 
         if shutil.which("git"):

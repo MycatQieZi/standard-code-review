@@ -12,6 +12,7 @@
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -90,7 +91,7 @@ def run_step(script, args, timeout=900):
 def step_table(steps):
     rows = ["| 步骤 | 内容 | 状态 | 产物 |", "|---|---|---|---|"]
     label = {"done": "已执行", "failed": "执行失败", "skipped": "未执行（前置缺失）",
-             "not_executed": "未执行"}
+             "not_executed": "未执行", "inherited": "基线继承（本轮未重跑）"}
     for s in steps:
         rows.append("| %s | %s | %s%s | %s |" % (
             s["title"], s["desc"], label.get(s["status"], s["status"]),
@@ -550,8 +551,23 @@ def build_final(out, args, steps, started):
              "- 被审目录：%s" % os.path.abspath(args.root),
              "- 报告时间：%s ｜ 开始时间：%s" % (utcnow(), started),
              "- 适用级别：%s ｜ 规则库：%s" % (args.level, (jd or {}).get("meta", {}).get("rules_version", "—")),
-             "- 流水线：项目背景初调 → 依赖漏洞查询 → 规则初筛 → 符合性判定 → 审计报告 → 攻击面初勘 → 鉴权覆盖 → 匿名接口处置对账 → 暴露面扫描 → 机制体检 → 身份参数溯源 → sink 扩展 → 代码级缺陷 → 业务逻辑清单 → 敏感信息泄露 → 脱敏副本识别 → 外部连接清单 → 密钥凭据清单 → 攻击者视角推演 → 传递依赖 → 历史密钥 → 网关证据 → 许可证检查 → 覆盖账本 → 最终报告 → 简易版问题汇总",
-             ""]
+              "- 流水线：项目背景初调 → 依赖漏洞查询 → 规则初筛 → 符合性判定 → 审计报告 → 攻击面初勘 → 鉴权覆盖 → 匿名接口处置对账 → 暴露面扫描 → 机制体检 → 身份参数溯源 → sink 扩展 → 代码级缺陷 → 业务逻辑清单 → 敏感信息泄露 → 脱敏副本识别 → 外部连接清单 → 密钥凭据清单 → 攻击者视角推演 → 传递依赖 → 历史密钥 → 网关证据 → 许可证检查 → 覆盖账本 → 最终报告 → 简易版问题汇总",
+              ""]
+    if getattr(args, "audit_mode", "full") == "incremental":
+        changes = getattr(args, "changes_doc", {}) or {}
+        plan = getattr(args, "review_plan", {}) or {}
+        lines += [
+            "- **审计模式：增量复核（非全量复验）**",
+            "- 基线 commit：`%s` ｜ 目标 commit：`%s`" % (
+                changes.get("base_commit", "—"), changes.get("target_commit", "—")),
+            "- 本轮局部重扫 %d 个文件 ｜ 基线继承 %d 个文件 ｜ 未审查项 %d 个" % (
+                len(plan.get("scan_files", [])), len(plan.get("inherited_files", [])),
+                len(plan.get("not_reviewed", []))),
+            "", "> 本报告由历史基线与本轮局部复核合并生成。标记为“基线继承”的检测器本轮未重新执行；"
+            "当前快照结论不得表述为重新完成了一次全量审计。详见 delta_report.md / review_plan.json。", "",
+        ]
+    else:
+        lines += ["- 审计模式：全量审计", ""]
 
     # 0. 摘要
     lines += ["## 执行摘要", ""]
@@ -673,12 +689,63 @@ def main():
     ap.add_argument("--context", default="", help="5.2 上调上下文 JSON，如 {\"sensitive_personal\":true}")
     ap.add_argument("--overrides", help="人工判定覆盖 overrides.json（默认取 <out>/overrides.json，若存在）")
     ap.add_argument("--attack-paths", help="攻击链输入 attack_paths.json（默认取 <out>/attack_paths.json，若存在）")
+    ap.add_argument("--mode", default="auto", choices=["auto", "full", "incremental"],
+                    help="auto=首次全量、后续兼容时增量（默认）；full=强制全量；incremental=只允许增量")
+    ap.add_argument("--target", default="HEAD", help="目标 commit，默认 HEAD；当前实现要求等于工作区 HEAD")
+    ap.add_argument("--baseline", help="历史快照目录/latest.json；旧版产物需配合 --base-commit")
+    ap.add_argument("--base-commit", help="旧版报告实际对应的 commit，仅用于显式旧基线导入")
+    ap.add_argument("--issue-reviews", help="问题关闭/豁免复核 JSON（fixed 等状态须附 evidence 和 reviewer）")
     ap.add_argument("--skip-vulns", action="store_true", help="跳过 OSV 查询（离线环境）")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
     root = os.path.abspath(args.root)
-    out = os.path.abspath(args.out or os.path.join(root, ".audit"))
+    if args.mode != "full":
+        from incremental_pipeline import run_auto
+        incremental_result = run_auto(args)
+        if incremental_result is not None:
+            return incremental_result
+
+    from audit_snapshot import create_run_dir, load_baseline
+    from git_changes import (GitChangeError, materialize_commit_snapshot, resolve_commit,
+                             tracked_worktree_clean, untracked_files)
+    target_commit = ""
+    try:
+        target_commit = resolve_commit(root, args.target)
+        if target_commit != resolve_commit(root, "HEAD"):
+            raise RuntimeError("--target 必须等于当前工作区 HEAD，避免报告 commit 与实际扫描内容不一致")
+    except GitChangeError:
+        pass  # 非 Git 项目仍可全量审计，但不能作为后续增量基线
+    args.audit_mode = "full"
+    args.changes_doc = None
+    args.review_plan = None
+    out_root = os.path.abspath(args.out or os.path.join(root, ".audit"))
+    os.makedirs(out_root, exist_ok=True)
+    baseline = load_baseline(out_root, args.baseline)
+    scan_root = root
+    scan_untracked = []
+    scan_snapshot = False
+    scan_snapshot_error = ""
+    if target_commit:
+        excludes = []
+        rel = os.path.relpath(out_root, root).replace(os.sep, "/")
+        if rel != "." and not rel.startswith("../"):
+            excludes.append(rel)
+        scan_untracked = untracked_files(root, excludes)
+        if tracked_worktree_clean(root) and not scan_untracked:
+            try:
+                scan_root = materialize_commit_snapshot(root, target_commit)
+                scan_snapshot = True
+            except GitChangeError as exc:
+                scan_snapshot_error = str(exc)
+        else:
+            scan_snapshot_error = "工作区存在 tracked 修改或未跟踪/ignored 文件，按工作区审计但不绑定 commit"
+    args.scan_root = scan_root
+    args.scan_untracked = scan_untracked
+    args.scan_snapshot = scan_snapshot
+    args.scan_snapshot_error = scan_snapshot_error
+    root = scan_root  # 所有源码检测器统一读取同一 commit 快照；args.root 保留用户项目路径用于报告。
+    run_id, out = create_run_dir(out_root, target_commit)
     os.makedirs(out, exist_ok=True)
     P = lambda name: os.path.join(out, name)
     started = utcnow()
@@ -729,7 +796,11 @@ def main():
     add("screen", ok, dur, msg, [P("findings.json"), P("findings.md")], fatal=True)
 
     # 4) 符合性判定
-    ov = args.overrides or (P("overrides.json") if os.path.exists(P("overrides.json")) else None)
+    default_ov = P("overrides.json") if os.path.exists(P("overrides.json")) else os.path.join(out_root, "overrides.json")
+    ov = args.overrides or (default_ov if os.path.exists(default_ov) else None)
+    if ov and os.path.abspath(ov) != os.path.abspath(P("overrides.json")):
+        shutil.copy2(ov, P("overrides.json"))
+        ov = P("overrides.json")
     jargs = [P("findings.json"), "--json", P("judgment.json"), "--md", P("judgment.md"), "--quiet"]
     if ov:
         jargs += ["--overrides", ov]
@@ -829,7 +900,11 @@ def main():
         list(pool.map(run_and_add, phase2))
 
     # 7) 攻击者视角推演（依赖人工撰写的 attack_paths.json）
-    ap_path = args.attack_paths or (P("attack_paths.json") if os.path.exists(P("attack_paths.json")) else None)
+    default_ap = P("attack_paths.json") if os.path.exists(P("attack_paths.json")) else os.path.join(out_root, "attack_paths.json")
+    ap_path = args.attack_paths or (default_ap if os.path.exists(default_ap) else None)
+    if ap_path and os.path.exists(ap_path) and os.path.abspath(ap_path) != os.path.abspath(P("attack_paths.json")):
+        shutil.copy2(ap_path, P("attack_paths.json"))
+        ap_path = P("attack_paths.json")
     if ap_path and os.path.exists(ap_path):
         ok, dur, msg = run_step("redteam.py", [
             "--root", root, "--paths", ap_path, "--judgment", P("judgment.json"),
@@ -868,7 +943,7 @@ def main():
          [P("deps_tree.json"), P("deps_tree.md")],
          "传递依赖解析失败", deps_post),
         ("history", "history_secrets.py",
-         [root, "--json", P("history_secrets.json"), "--md", P("history_secrets.md"), "--quiet"],
+         [args.root, "--json", P("history_secrets.json"), "--md", P("history_secrets.md"), "--quiet"],
          [P("history_secrets.json"), P("history_secrets.md")],
          "历史密钥扫描失败", history_post),
         ("gateway", "gateway_evidence.py",
@@ -922,6 +997,13 @@ def main():
                                                   "--md", P("summary_report.md"), "--html", P("summary_report.html"), "--quiet"])
     add("summary", ok, dur, msg, [P("summary_report.md"), P("summary_report.html"), P("summary_report.json")],
         reason="" if ok else "简易版汇总生成失败（不影响完整报告）")
+
+    doc["meta"]["finished_at"] = utcnow()
+    doc["meta"]["audit_mode"] = "full"
+    with open(P("pipeline.json"), "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=2)
+    from incremental_pipeline import finalize_full_snapshot
+    finalize_full_snapshot(args, run_id, out, out_root, baseline, steps)
 
     if not args.quiet:
         print("产物目录：%s" % out)

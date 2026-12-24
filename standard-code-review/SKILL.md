@@ -1,6 +1,6 @@
 ---
 name: standard-code-review
-description: 标准代码审查工具集。用于对一个代码项目做背景初调、技术栈盘点、依赖与中间件版本识别、依赖公开漏洞查询，以及基于《代码编写与安全审计规范》的自动化代码安全审计（规则初筛→人工判定→符合性结论→报告），并可输出按风险级别与问题类型汇总的简易版整改清单。当用户要求"扫描项目技术栈""盘点项目用了哪些框架和版本""查看依赖/组件/中间件版本""检查依赖有没有已知漏洞""查这些组件的 CVE""代码审核前先摸清项目背景""检查项目里有没有已知漏洞的组件""做标准代码审查""做代码安全审计""按规范审计代码""检查代码是否符合安全规范""出一份代码审计报告""站在攻击者角度看看项目有哪些漏洞和代码级 bug""做红队视角评审/攻击路径推演""有没有可被利用的攻击链""出一份只列要修的问题的简易报告""问题汇总/整改清单"时使用本技能。也适用于等保/密评/金融合规场景中对软件供应链与第三方组件的清单化核查及代码编写合规审计。
+description: 标准代码审查工具集。用于对一个代码项目做背景初调、技术栈盘点、依赖与中间件版本识别、依赖公开漏洞查询，以及基于《代码编写与安全审计规范》的自动化代码安全审计（规则初筛→人工判定→符合性结论→报告），并可输出按风险级别与问题类型汇总的简易版整改清单。当用户要求"扫描项目技术栈""盘点项目用了哪些框架和版本""查看依赖/组件/中间件版本""检查依赖有没有已知漏洞""查这些组件的 CVE""代码审核前先摸清项目背景""检查项目里有没有已知漏洞的组件""做标准代码审查""做代码安全审计""按规范审计代码""检查代码是否符合安全规范""出一份代码审计报告""站在攻击者角度看看项目有哪些漏洞和代码级 bug""做红队视角评审/攻击路径推演""有没有可被利用的攻击链""出一份只列要修的问题的简易报告""问题汇总/整改清单"，以及"增量代码审计""复核上次审计问题""基于commit diff复审"时使用本技能。也适用于等保/密评/金融合规场景中对软件供应链与第三方组件的清单化核查及代码编写合规审计。
 agent_created: true
 ---
 
@@ -8,7 +8,7 @@ agent_created: true
 
 ## Overview
 
-提供对代码项目的自动化审核能力。当前已实现十项能力：
+提供对代码项目的自动化审核能力。当前已实现十一项能力：
 1. **全技术栈扫描**（背景初调）→ 结构化组件/版本清单
 2. **依赖漏洞查询**（漏洞排查）→ 对有明确版本的组件查 OSV 公开漏洞
 3. **规则初筛**（AUTO 检测）→ 基于规范 41 条要求的代码命中事实
@@ -20,6 +20,7 @@ agent_created: true
 
 9. **人工复核标准化** → 人工判定准入校验（「符合」须附证据位置、豁免须附编号）、复核范围声明、匿名接口处置对账、脱敏副本识别、外部连接清单、密钥凭据清单
 10. **简易版问题汇总** → 只列需修复/处理的问题，按风险级别从高到低 × 问题类型归类（md + html + json），作为整改待办清单
+11. **持续迭代增量复核（阶段 1/2）** → 不可变快照 + 稳定问题 ID + Git 变更集 + 局部规则重扫 + 历史问题复核；高风险或不兼容变化自动回退全量
 
 前两项是背景与 SCA；3–5 构成规范符合性审计流水线；第 6 项是追加的攻击者视角审视，**
 只回答「怎么被打、代码级 bug 在哪」，不改变合规判定**（已证实项须回写 overrides 重新 judge）。
@@ -217,7 +218,8 @@ python3 <skill_dir>/scripts/audit_pipeline.py <项目根> --out <输出目录> \
   --project "项目名" --auditor "审计人员" --scope "范围说明" \
   --level L2 --context '{"sensitive_personal":true}' \
   [--overrides <输出目录>/overrides.json] [--attack-paths <输出目录>/attack_paths.json] \
-  [--skip-vulns]
+  [--skip-vulns] [--mode auto|full|incremental] [--target HEAD] \
+  [--baseline <历史快照>] [--issue-reviews <复核.json>]
 ```
 自动依次执行并落盘：scan_stack → lookup_vulns → audit_engine → judge → report → attack_surface → auth_coverage →
 exposure_scan → mechanism_checks → identity_flow → sink_scan → bug_scan → biz_logic_checklist → response_leak_scan →
@@ -238,6 +240,62 @@ gateway_evidence → license_check → coverage_matrix → **final_report.md/.ht
 - 降级：`deps_resolve` 无 mvn/无 `--tree-file` → `not_executed`；`history_secrets` 非 git 仓库 → `not_executed`；
   `gateway_evidence` 未找到配置 → 报告写明「匿名入口对外可达性不可判」；覆盖账本中此类记 `partial/not_run`，不得计为已覆盖。
 - 只读；不修改被审项目；产物默认写到 `<项目根>/.audit/`。
+
+## 持续迭代：全量基线与增量复核（阶段 1/2）
+
+### 默认行为
+
+- `--mode auto` 为默认：无快照时全量；存在兼容快照时，基于最近快照的 target commit 到当前 HEAD 做增量。
+- `--mode full` 强制全量并建立新基线；`--mode incremental` 只允许增量，无法安全执行时直接失败。
+- 干净 Git 项目的全量审计会把目标 commit 展开为独立快照，所有源码检测器读取同一副本，避免运行中工作区变化污染结果；无法完整建立快照时退化为工作区审计且 `commit_bound=false`。
+- 当前扫描工作区，因此 `--target` 必须等于 HEAD。增量要求已跟踪文件无未提交修改；遇到未跟踪（含 ignored）文件回退全量，且全量快照不会误标为 commit 已绑定。
+- 依赖/构建清单、路由/鉴权、加密/签名/令牌、全局配置变化，以及规则/检测器/审计上下文变化，自动回退全量。
+- 每轮写入 `.audit/runs/<目标commit>-<时间>/`，`latest.json` 指向最新快照；根目录保留 final_report 等兼容入口。
+
+### 阶段 2 的范围与边界
+
+1. 局部规则引擎只重扫变更文件，历史问题做证据定位；未触及文件继承基线。
+2. 局部 `not_found` 只代表本轮文件未命中，不能覆盖其他基线证据。
+3. 非局部检测器产物在增量轮次标记 `inherited`，不表示本轮重新执行；详见 `review_plan.json`。
+4. 新增规则命中记为「新增初筛候选」，须人工确认，不直接判不通过。
+5. 原证据消失只进入 `fixed_pending`；提供复测证据和复核人后才能转为 `fixed`；复发沿用原 `issue_id`。
+6. 只有本轮真实新证据或人工明确重开才能把已关闭问题标为 `reopened`，继承旧产物不算复发。
+7. 仓库子目录会把 diff 路径转换为被审目录相对路径，越界变更回退全量；实际被跳过的大文件/二进制文件进入未审查项，不能失效旧证据。
+8. 引擎记录实际读取字节的 SHA-256，发布前与目标 commit blob 比对；运行中脏写后恢复也不能绑定错误快照，增量还会复核 HEAD 与工作区状态。
+
+含 symlink/submodule、跟踪文件被 `export-ignore` 排除或路径无法安全处理时，不建立 commit-bound 全量快照。
+
+新增产物：`manifest.json`（版本/兼容性/范围）、`issues.json`（稳定 ID 与生命周期）、
+`changes.json/md`（commit 与文件 diff 元数据，不保存原始补丁）、`review_plan.json/md`（重扫/继承/未审查范围）、
+`recheck.json`（历史证据复核）、`delta_report.md/html/json`（增量报告）。
+
+### 人工关闭问题
+
+```json
+{
+  "reviews": [{
+    "issue_id": "I-xxxxxxxxxxxxxxxx",
+    "status": "fixed",
+    "evidence": "delta_findings.json：相关范围复扫未命中，修复方法已复核",
+    "reviewer": "复核人",
+    "note": "可选说明"
+  }]
+}
+```
+
+运行时追加 `--issue-reviews <文件>`。`fixed` / `obsolete` 只能关闭 `fixed_pending` 问题，且须附 `evidence` 与 `reviewer`。
+`waived` 另须附 `waiver_ref`（书面豁免编号），红线/不可豁免问题拒绝豁免。
+
+### 旧版报告导入
+
+旧版目录至少包含 `findings.json` 与 `judgment.json`，且必须显式确认报告对应的 commit；只有 MD/HTML 不能作为机器基线：
+
+```bash
+python3 <skill_dir>/scripts/audit_snapshot.py import-legacy <旧产物目录> \
+  --root <项目根> --out <项目根>/.audit --base-commit <实际commit> --level L2
+```
+
+回归验证：`python3 <skill_dir>/tests/selftest.py` 与 `python3 <skill_dir>/tests/test_incremental.py`。
 
 ## 能力八：覆盖增强检测与缺口声明
 
@@ -345,6 +403,10 @@ python3 <skill_dir>/scripts/summary_report.py <输出目录> --project "项目�
 - `secret_inventory.py`：密钥与凭据清单（键名/位置/形态/长度/弱值；不输出值）。
 - `endpoint_disposition.py`：匿名接口处置对账（auth_coverage × overrides._endpoints）。
 - `audit_pipeline.py`：全流程串联，顺序执行各脚本并生成最终合并报告与 pipeline.json。
+- `audit_snapshot.py`：不可变快照、稳定问题指纹、问题台账与旧版基线导入。
+- `git_changes.py`：提交连续性校验、commit/diff 元数据与高风险变更信号。
+- `incremental_planner.py`：局部重扫、历史复核、继承范围规划及历史证据校验。
+- `incremental_pipeline.py`：auto/full/incremental 调度、基线合并与增量报告。
 - `summary_report.py`：简易版问题汇总（风险级别高→低 × 问题类型，md/html/json）。
 
 ### rules/
@@ -353,6 +415,7 @@ python3 <skill_dir>/scripts/summary_report.py <输出目录> --project "项目�
 
 ### tests/
 - `selftest.py`：回归靶场自检（历史漏报场景固化在 `tests/fixtures/legacy_demo`，66 项断言，覆盖 13 个检测器 + judge 准入校验 + 简易汇总）。
+- `test_incremental.py`：多轮全量/增量回归，覆盖 rename、空扫描清单、稳定 ID、待关闭/人工关闭/复发及高风险全量回退。
 - `tests/fixtures/legacy_demo/`：故意植入缺陷的最小夹具项目。
 
 ### references/

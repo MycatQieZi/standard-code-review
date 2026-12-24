@@ -74,10 +74,10 @@ def collect(out, rules_path):
     by_clause = clause_index(rules)
     items, sources, missing = [], [], []
 
-    def add(kind, sev, typ, iid, title, basis, action, redline=False, note=""):
+    def add(kind, sev, typ, iid, title, basis, action, redline=False, note="", match_key=""):
         items.append({"kind": kind, "severity": sev, "type": typ or RULE_DOMAIN_DEFAULT, "id": iid,
                       "title": clip(title, 90), "basis": clip(basis, 150), "action": clip(action, 150),
-                      "redline": redline, "note": note})
+                      "redline": redline, "note": note, "match_key": match_key or str(iid or "")})
 
     jd = jload(os.path.join(out, "judgment.json"))
     if jd:
@@ -94,10 +94,11 @@ def collect(out, rules_path):
                     act += "；已声明豁免，须附残余风险接受说明与责任人签字"
                 if r.get("req"):
                     act += "。要求：" + clip(r.get("req"), 70)
-                add("规范不符合项", sev, typ, m.get("clause", ""), m.get("title", ""), m.get("reason", ""), act, redline)
+                add("规范不符合项", sev, typ, m.get("clause", ""), m.get("title", ""), m.get("reason", ""), act, redline,
+                    match_key=m.get("rule_id", ""))
             elif m.get("verdict") in ("待人工确认", "未执行"):
                 add("待确认条款", "pending", typ, m.get("clause", ""), m.get("title", ""), m.get("reason", ""),
-                    "补采证据后重新判定；在此之前不得对外宣称通过")
+                    "补采证据后重新判定；在此之前不得对外宣称通过", match_key=m.get("rule_id", ""))
     else:
         missing.append("judgment.json")
 
@@ -133,10 +134,13 @@ def collect(out, rules_path):
             for v in c.get("vulns", []) or []:
                 n += 1
                 fixed = "、".join((v.get("fixed_versions") or [])[:3]) or "未给出"
+                component = c.get("purl") or "%s@%s" % (c.get("name", ""), c.get("version", ""))
+                vid = v.get("id") or ((v.get("cve") or [""])[0])
                 add("组件漏洞", OSV_SEV.get(str(v.get("severity", "")).upper(), "pending"), TYPE_OF_SUPPLY,
                     (v.get("cve") or [v.get("id", "")])[0] if (v.get("cve") or v.get("id")) else "",
                     v.get("summary", ""), "%s@%s" % (c.get("name", ""), c.get("version", "")),
-                    "升级至 %s" % fixed if fixed != "未给出" else "关注上游修复版本并做缓解")
+                    "升级至 %s" % fixed if fixed != "未给出" else "关注上游修复版本并做缓解",
+                    match_key=component + "|" + vid)
         sources.append("组件漏洞 %d 条" % n)
     else:
         missing.append("vulns.json")
@@ -146,7 +150,8 @@ def collect(out, rules_path):
         for f in lc.get("findings", []):
             sev = "critical" if f.get("type") == "malware" else LIC_SEV.get(f.get("risk"), "medium")
             add("许可证/恶意包", sev, TYPE_OF_SUPPLY, f.get("name", ""), "%s@%s：%s" % (
-                f.get("name", ""), f.get("version", ""), f.get("detail", "")), f.get("purl", ""), f.get("action", ""))
+                f.get("name", ""), f.get("version", ""), f.get("detail", "")), f.get("purl", ""), f.get("action", ""),
+                match_key="%s|%s|%s" % (f.get("purl") or f.get("name"), f.get("version"), f.get("type")))
         sources.append("许可证检查 %d 项发现" % len(lc.get("findings", [])))
 
     ep = jload(os.path.join(out, "endpoint_disposition.json"))
@@ -167,6 +172,59 @@ def collect(out, rules_path):
 
     items.sort(key=lambda x: (SEV_ORDER[x["severity"]], x["type"], not x["redline"], x["kind"], x["id"]))
     return items, sources, missing
+
+
+def attach_issue_identity(items, out, rules_path):
+    """把稳定问题 ID 和生命周期附加到现有汇总，不改变原始判定来源。"""
+    doc = jload(os.path.join(out, "issues.json"), {}) or {}
+    issues = doc.get("issues", []) or []
+    if not issues:
+        return items
+    rules = load_rules(rules_path)
+    by_clause = clause_index(rules)
+    matched = set()
+    for item in items:
+        candidates = [i for i in issues if i.get("kind") == item.get("kind")]
+        found = None
+        if item.get("kind") in ("规范不符合项", "待确认条款"):
+            found = next((i for i in candidates if i.get("clause") == item.get("id")), None)
+        if found is None:
+            found = next((i for i in candidates if (i.get("identity") or {}).get("source_key") ==
+                          (item.get("match_key") or item.get("id"))), None)
+        if found is None:
+            same_title = [i for i in candidates if i.get("title") == item.get("title")]
+            if len(same_title) == 1:
+                found = same_title[0]
+        if found is not None:
+            item["issue_id"] = found.get("issue_id")
+            item["issue_status"] = found.get("status")
+            item["first_seen_commit"] = found.get("first_seen_commit", "")
+            matched.add(found.get("issue_id"))
+        else:
+            item.setdefault("issue_id", "")
+            item.setdefault("issue_status", "current")
+    # 局部初筛候选和待关闭问题不一定存在于本轮正式来源中，但必须保留为待办。
+    for issue in issues:
+        if issue.get("issue_id") in matched:
+            continue
+        if issue.get("status") != "fixed_pending" and issue.get("kind") != "新增初筛候选":
+            continue
+        if issue.get("status") not in ("new", "open", "fixed_pending", "reopened"):
+            continue
+        rule = by_clause.get(issue.get("clause")) or {}
+        ev = issue.get("evidence") or {}
+        items.append({
+            "kind": issue.get("kind"), "severity": issue.get("severity", "pending"),
+            "type": rule.get("domain") or "其它", "id": issue.get("issue_id"),
+            "issue_id": issue.get("issue_id"), "issue_status": issue.get("status"),
+            "first_seen_commit": issue.get("first_seen_commit", ""),
+            "title": clip(issue.get("title", ""), 90),
+            "basis": clip("%s %s" % (ev.get("file", ""), issue.get("basis", "")), 150),
+            "action": "补充复测证据及复核人后关闭" if issue.get("status") == "fixed_pending" else "人工确认候选是否构成真实缺陷",
+            "redline": bool(issue.get("redline")), "note": "来自 issues.json 生命周期台账",
+        })
+    items.sort(key=lambda x: (SEV_ORDER[x["severity"]], x["type"], not x["redline"], x["kind"], x["id"]))
+    return items
 
 
 def matrix(items):
@@ -207,10 +265,13 @@ def build_md(items, sources, missing, args, conclusion):
         if x["type"] != cur_t:
             cur_t = x["type"]
             lines += ["#### 问题类型：%s（%d 项）" % (cur_t, sum(1 for y in items if y["severity"] == cur_s and y["type"] == cur_t)), "",
-                      "| # | 编号 | 问题 | 依据 / 位置 | 处理要求 | 红线 |", "|---|---|---|---|---|---|"]
+                      "| # | 稳定问题 ID / 原编号 | 状态 | 问题 | 依据 / 位置 | 处理要求 | 红线 |", "|---|---|---|---|---|---|---|"]
         n += 1
-        lines.append("| %d | %s | %s | %s | %s | %s |" % (
-            n, (("`%s`" % x["id"]) if "*" in x["id"] else ("**%s** " % x["id"])) if x["id"] else "—", "[%s] %s" % (x["kind"], x["title"]), x["basis"], x["action"],
+        stable = x.get("issue_id") or x.get("id") or "—"
+        original = (" / %s" % x.get("id")) if x.get("issue_id") and x.get("id") != x.get("issue_id") else ""
+        lines.append("| %d | %s | %s | %s | %s | %s | %s |" % (
+            n, "`%s`%s" % (stable, original), x.get("issue_status", "current"),
+            "[%s] %s" % (x["kind"], x["title"]), x["basis"], x["action"],
             "**是**" if x["redline"] else "—"))
     if items:
         lines.append("")
@@ -237,6 +298,7 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
     items, sources, missing = collect(args.out, args.rules)
+    items = attach_issue_identity(items, args.out, args.rules)
     jd = jload(os.path.join(args.out, "judgment.json")) or {}
     conclusion = (jd.get("conclusion") or {}).get("verdict")
     md = build_md(items, sources, missing, args, conclusion)

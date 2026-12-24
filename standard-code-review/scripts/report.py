@@ -223,6 +223,11 @@ def main():
     add("- 项目：%s" % (args.project or meta.get("project", "（未填写）")))
     add("- 生成时间：%s" % utcnow())
     add("- 规则库版本：%s" % meta.get("rules_version", "—"))
+    if meta.get("audit_mode") == "incremental":
+        add("- 审计模式：**增量复核（非全量复验）**")
+        add("- 基线 commit：%s ｜ 目标 commit：%s" % (
+            meta.get("baseline_commit") or "—", meta.get("target_commit") or "—"))
+        add("- 范围：局部重扫与历史继承合并；局部未命中不覆盖基线其他范围")
     add("")
 
     # 结论先给（先结论后细节）

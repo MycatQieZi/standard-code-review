@@ -231,3 +231,38 @@ python3 $SKILL/scripts/summary_report.py $OUT --project "项目名" \
 - **人工复核深度只能声明、不能推断**：`_review.reviewed_files` 由人工如实填写，工具不核验是否真的读过；覆盖账本的「已覆盖」指检测手段存在且执行过，不代表人工审查过每个文件。
 - sanitization_check 只识别配置值的形态（占位符/环境引用/字面量），无法判断字面量是否真实密钥；outbound_scan 的主机分类基于字面量，配置中心注入的地址不可见；secret_inventory 的敏感键名为启发式匹配，命名不规范的密钥可能漏列。
 - summary_report 的级别口径：规范不符合项取最终缺陷级，攻击链取影响级，组件漏洞取 OSV 严重度，代码级 Bug 取 attack_paths.json 的 `severity`（未填记「未定级」）；它不合并同一缺陷在不同来源中的重复条目，整改时按代码位置合并。
+
+## 八、持续迭代增量审计（阶段 1/2）
+
+### 8.1 快照与模式
+
+- 默认 `--mode auto`：首次全量，后续基于最近兼容快照增量；`--mode full` 强制全量；`--mode incremental` 不可安全执行时失败。
+- 快照保存在 `.audit/runs/<run_id>/`，不得复用历史 run 目录写入新结果。`latest.json` 是最新指针，根目录报告只是兼容副本。
+- 基线必须绑定干净 commit，并具有 manifest、findings、judgment 和 issues。规则、检测器、级别、上下文或范围不兼容时回退全量。
+- 非 Git 或脏工作区可以全量，但快照不作为后续增量基线。未跟踪检测包含 ignored 文件，避免 `.env` 等进入扫描却被误标为 commit 已绑定。
+- 干净 Git 项目的全量流水线统一扫描 `git archive` 展开的 target 副本，而不是可变工作区；ls-tree 校验跟踪文件完整性，symlink/submodule、export-ignore 缺文件等情况只能产生非 commit-bound 报告。
+
+### 8.2 增量写入边界
+
+1. `git_changes.py` 只写 commit、文件名、hunk 与风险信号，不保存原始补丁，避免凭据进入报告。
+2. `audit_engine.py --files-from` 接收精确文件清单；空数组是扫描 0 个文件，绝不能回退全量遍历。
+3. 增量合并先替换同文件的基线 findings，再由 judge 重写 judgment；不得把局部 findings 直接当成全项目结果。
+4. 原有人工「符合/不适用」证据位于变更文件，或该规则出现新命中时，原 override 失效并回到待人工确认。
+5. 其他检测器在阶段 2 以基线快照继承，pipeline 标 `inherited`；高风险变更直接全量，不静默跳过。
+6. 实际扫描集以 findings.meta.files 为准；请求扫描但被跳过的文件保留旧证据并进入 not_reviewed。仓库子目录先转换路径，越界变更回退全量。
+7. findings.meta.file_hashes 记录引擎实际读取字节；发布前与 target blob 校验，避免运行中修改后恢复造成持续漏报。增量发布前再次校验 HEAD、tracked 与未跟踪文件，失败不得更新 latest。
+
+### 8.3 问题生命周期
+
+- `new`：本轮首次收录；`open`：仍打开；`fixed_pending`：证据消失或全量未再收录，等待复测；`fixed`：有证据和复核人的关闭；`reopened`：已关闭问题复发；`obsolete`：对象移除并经人工确认；`waived`：有效豁免。
+- 问题指纹不使用行号，rename 通过 Git 映射继承 ID；模糊匹配不得自动关闭。
+- 自动初筛候选只触发待确认，不直接产生不符合或不通过结论。
+- 增量中的继承产物不能把 fixed/obsolete/waived 重新打开；只有本轮真实新证据或人工 `open` 才能重开。copy 保留原文件，只有 rename 才移除旧路径。
+- 关闭仅限 `fixed_pending`，必须附 evidence/reviewer；豁免另须 waiver_ref，红线/不可豁免问题禁止豁免。
+
+### 8.4 旧报告与复核输入
+
+旧报告导入：`python3 scripts/audit_snapshot.py import-legacy <旧目录> --root <项目根> --out <审计目录> --base-commit <commit>`。
+旧目录必须有 JSON 证据；规则版本不同须重新全量。关闭/豁免使用 `--issue-reviews`，必须提供 `evidence` 与 `reviewer`。
+
+新增限制：阶段 2 只对局部规则引擎做精确文件级增量，其他检测维度尚不能宣称完成本轮复验；OSV 时效刷新、更多检测器专用增量策略留待阶段 3。
