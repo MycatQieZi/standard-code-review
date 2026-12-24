@@ -37,8 +37,9 @@ lookup_vulns.py(已有) ─┼─> audit_engine.py ─> judge.py ─> report.py
 ## 二、标准执行顺序
 
 ```bash
-SKILL=~/.workbuddy/skills/standard-code-review
+SKILL="${DSH_HOME:-$HOME/.dsh}/skills/standard-code-review"  # 按实际安装位置调整
 OUT=<项目>/.audit          # 建议放项目内 .audit/，勿污染源码
+mkdir -p "$OUT"            # 扫描器不会替首次运行创建全部父目录
 
 # 1) 背景初调（已有能力）
 python3 $SKILL/scripts/scan_stack.py <项目根> --json $OUT/stack.json --md $OUT/stack.md
@@ -77,7 +78,7 @@ python3 $SKILL/scripts/sink_scan.py <项目根> --json $OUT/sinks.json --md $OUT
 # 6.7) P2 源码外证据：传递依赖 / 历史密钥 / 网关 WAF
 python3 $SKILL/scripts/deps_resolve.py <项目根> --stack $OUT/stack.json [--tree-file tree.txt] \
   --json $OUT/deps_tree.json --md $OUT/deps_tree.md
-python3 $SKILL/scripts/history_secrets.py <项目根> --json $OUT/history_secrets.json --md $OUT/history_secrets.md
+python3 $SKILL/scripts/history_secrets.py <项目根> [--max-commits 300] --json $OUT/history_secrets.json --md $OUT/history_secrets.md
 python3 $SKILL/scripts/gateway_evidence.py <项目根> --json $OUT/gateway.json --md $OUT/gateway.md
 
 # 6.8) 复核标准化四件套（人工判定的取材与对账）
@@ -98,6 +99,17 @@ python3 $SKILL/scripts/summary_report.py $OUT --project "项目名" \
 `--level`（**累积语义**）：L1 所有应用；L2 处理敏感数据/资金/身份/核心流程（激活 L1+L2）；L3 关基/高价值/强对抗（激活全部）。
 系统等级与数据敏感度叠加时取更严（用 `--context` 里的 level3 等标记触发 5.2 上调）。
 
+### 2.1 退出码与 JSON 状态
+
+进程退出码不能替代审计状态判断：
+
+- `history_secrets` / `deps_resolve` 的 `not_executed` 仍可能返回 0。
+- `license_check` 的 `partial` / `not_executed` 也可能返回 0。
+- 主流水线的非致命步骤失败时仍可能返回 0，必须检查 `pipeline.steps[].status/reason`。
+- `lookup_vulns` 在无可查询组件时返回 1，且可能不写报告；不得将缺失 vulns.json 解释为“无漏洞”。
+
+自动化必须同时检查退出码、各 JSON 的 `status/reason`、`missing_sources` 和 `pipeline.json`，不能仅凭进程成功就宣称审计通过。
+
 ## 三、人工判定覆盖格式（overrides.json）
 
 ```json
@@ -114,7 +126,8 @@ python3 $SKILL/scripts/summary_report.py $OUT --project "项目名" \
   },
   "R-SEC-2.1.4": {
     "verdict": "符合",
-    "reason": "全部查询改用 MyBatis 参数化，初筛命中的拼接在注释中"
+    "reason": "全部查询改用 MyBatis 参数化，初筛命中的拼接在注释中",
+    "evidence": "UserServiceImpl.java:1068"
   }
 }
 ```
@@ -212,7 +225,7 @@ python3 $SKILL/scripts/summary_report.py $OUT --project "项目名" \
 - 覆盖账本 `coverage_matrix.py`：读 `rules/taxonomy.json`（15 个缺陷类 D01–D15，对齐 Top10 2025/ASVS 5.0/规范条款/8 个检测器）
   与本次产物，输出 `covered / partial / gap / not_run`；`partial`（仅规则/人工，或检测器部分未执行）与 `gap`（无条款无检测器）进入最终报告
   「检测能力覆盖与缺口声明」章，明确**未命中 ≠ 不存在**。
-- 回归靶场：`tests/selftest.py` 对 `tests/fixtures/legacy_demo` 断言 66 项预期命中（13 个检测器 + judge 准入校验 + 简易汇总 + 降级路径 + 临时 git 仓库历史密钥），改检测器后必须全绿；`CODE_AUDIT_DEBUG=1` 可打印异常堆栈。
+- 回归靶场：`tests/selftest.py` 对 `tests/fixtures/legacy_demo` 固化历史漏报与降级场景（多个检测器 + judge 准入校验 + 简易汇总 + 临时 git 仓库历史密钥），改检测器后必须全绿；`CODE_AUDIT_DEBUG=1` 可打印异常堆栈。
 - 已知检测口径修正（2026-12-17）：`response_leak_scan` 对「占位符打印敏感变量」「整体序列化入参对象进日志」补检（已脱敏 mask/脱敏/omit 的语句不计）；`exposure_scan` 把 `"000000".equals(fundCode)` 这类业务特殊值归入「固定常量比较」而不再误报为直通/后门常量（对方为口令/令牌/验证码/签名/requestNo 等认证要素时才判直通）；`license_check` 在依赖树为空时显式 `not_executed`、查询部分失败时 `partial`，不再输出「未发现高风险许可证」的误导性结论。
 - 边界：三者均为只读静态启发式；`exposure_scan` 的开关值取自静态配置，是否可外部访问以部署/网关证据为准；注释行不计。
 
@@ -228,6 +241,7 @@ python3 $SKILL/scripts/summary_report.py $OUT --project "项目名" \
 - 覆盖账本只按 taxonomy 的检测器映射统计，不代表人工审查深度；`partial/gap` 类的结论不能仅凭工具未命中得出。
 - identity_flow / sink_scan 为方法级轻量数据流（无 AST/编译、不跨方法传播），`unbound`/「参数直达」只是候选；上下文绑定、反射/注解装配会漏判或误判。
 - deps_resolve 依赖本机 mvn 或 `--tree-file`；history_secrets 需完整 git 历史（浅克隆扫描不完整）；gateway_evidence 只读项目内配置，实际网关策略以部署环境为准。
+- history_secrets 默认最多扫描 300 个提交，从子目录运行时切换到仓库顶层并使用 `git log --all`；报告中的 commits_scanned 才是本轮实际覆盖，浅克隆、提交上限或超时均不得被表述为全部历史已核查。
 - **人工复核深度只能声明、不能推断**：`_review.reviewed_files` 由人工如实填写，工具不核验是否真的读过；覆盖账本的「已覆盖」指检测手段存在且执行过，不代表人工审查过每个文件。
 - sanitization_check 只识别配置值的形态（占位符/环境引用/字面量），无法判断字面量是否真实密钥；outbound_scan 的主机分类基于字面量，配置中心注入的地址不可见；secret_inventory 的敏感键名为启发式匹配，命名不规范的密钥可能漏列。
 - summary_report 的级别口径：规范不符合项取最终缺陷级，攻击链取影响级，组件漏洞取 OSV 严重度，代码级 Bug 取 attack_paths.json 的 `severity`（未填记「未定级」）；它不合并同一缺陷在不同来源中的重复条目，整改时按代码位置合并。
@@ -262,7 +276,46 @@ python3 $SKILL/scripts/summary_report.py $OUT --project "项目名" \
 
 ### 8.4 旧报告与复核输入
 
-旧报告导入：`python3 scripts/audit_snapshot.py import-legacy <旧目录> --root <项目根> --out <审计目录> --base-commit <commit>`。
-旧目录必须有 JSON 证据；规则版本不同须重新全量。关闭/豁免使用 `--issue-reviews`，必须提供 `evidence` 与 `reviewer`。
+旧报告导入：
+
+```bash
+python3 $SKILL/scripts/audit_snapshot.py import-legacy <旧目录> \
+  --root <项目根> --out <审计目录> --base-commit <commit> \
+  --level <原审计级别> --context '<原上下文JSON>' --scope '<原审计范围>'
+```
+
+旧目录必须有 JSON 证据；规则版本不同须重新全量。`--level` 默认 L1、`--context` 默认 `{}`、`--scope` 默认为空，必须显式填写原报告实际值并与后续审计保持一致，不能把旧 L2/有上下文报告误标为 L1/空上下文。
+缺少 `judgment.meta.rules_version` 时当前仍可导入并留下不可回溯警告，但正式可信基线宜重新全量。关闭/豁免使用 `--issue-reviews`，必须提供 `evidence` 与 `reviewer`；豁免另需 `waiver_ref`。
 
 新增限制：阶段 2 只对局部规则引擎做精确文件级增量，其他检测维度尚不能宣称完成本轮复验；OSV 时效刷新、更多检测器专用增量策略留待阶段 3。
+
+## 九、产物交付、留存与文档变更管理
+
+### 9.1 权威产物与交付
+
+- 从 `latest.json` 指向的 run 读取权威证据；根目录文件只是最新快照的兼容副本。
+- 全量轮次没有 `changes/review_plan/recheck/delta_*` 是正常状态，不是产物缺失。
+- 审计负责人使用 final/report/judgment/coverage；整改负责人使用 summary/delta/issues；CI 使用 manifest/pipeline/issues/judgment/delta_report 等 JSON。
+- 对外交付前检查凭据、个人路径、内部地址、豁免和残余风险内容的可见范围，不按角色需要过度分发原始证据。
+
+### 9.2 留存与清理
+
+- commit-bound 全量基线按正式审计政策保存，不自动删除。
+- 增量 run 保留回溯至最近全量基线所需的完整链，不孤立删除中间节点。
+- 非 commit-bound 报告明确标为工作区审计，不能作为后续增量基线。
+- 失败或未发布 run 与 latest 隔离，只用于排错；根目录兼容副本可重建，不作为归档依据。
+- 本期不自动清理历史 run。执行清理前必须确认没有后续增量依赖、保留必要全量证据并经过审批。
+
+### 9.3 文档变更门禁
+
+以下变化必须同步更新文档、示例和测试：CLI 参数或默认值、JSON 字段或枚举、基线兼容、commit 绑定、全量回退、问题状态、豁免/关闭规则和报告结论口径。
+
+发布前执行：
+
+```bash
+python3 $SKILL/tests/docs_check.py
+python3 $SKILL/tests/selftest.py --quiet
+python3 $SKILL/tests/test_incremental.py
+```
+
+增量数据结构见 [output-schema.md](output-schema.md)，常见失败见 [troubleshooting.md](troubleshooting.md)，本次文档差距与处理记录见 [documentation-audit.md](documentation-audit.md)。

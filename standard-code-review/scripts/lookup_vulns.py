@@ -10,8 +10,7 @@ Zero-dependency (Python 3.8+ standard library only).
 
 Usage:
     python3 lookup_vulns.py <stack.json> [--json OUT.json] [--md OUT.md]
-                            [--severity CRITICAL,HIGH,MEDIUM,LOW]
-                            [--no-unpinned] [--batch-size 100] [--timeout 30]
+                            [--quiet] [--batch-size 500] [--timeout 30]
 
 Input : scan_stack.py JSON (schema code-audit/stack-inventory/v1)
 Output: JSON with per-component vuln lists + summary; Markdown report.

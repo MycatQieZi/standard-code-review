@@ -1,0 +1,53 @@
+{
+  "schema": "code-audit/issues/v2",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "baseline_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "source_judgment_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+  "source_artifact_sha256": {
+    "judgment.json": "7777777777777777777777777777777777777777777777777777777777777777",
+    "redteam.json": "8888888888888888888888888888888888888888888888888888888888888888",
+    "vulns.json": "9999999999999999999999999999999999999999999999999999999999999999",
+    "license_check.json": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "endpoint_disposition.json": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "counts": {"fixed_pending": 1},
+  "warnings": [],
+  "issues": [
+    {
+      "issue_id": "I-0123456789abcdef",
+      "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "identity": {
+        "kind": "新增初筛候选",
+        "source_key": "R-SEC-2.6.2|0123456789abcdef",
+        "path": "src/main/java/demo/Demo.java",
+        "symbol": "",
+        "evidence": "String apiKey = [REDACTED]"
+      },
+      "kind": "新增初筛候选",
+      "title": "2.6.2 密钥与凭据",
+      "severity": "high",
+      "basis": "命中硬编码凭据候选",
+      "action": "人工确认候选是否构成真实缺陷",
+      "redline": true,
+      "status": "fixed_pending",
+      "verification": "pending",
+      "evidence": {
+        "file": "src/main/java/demo/Demo.java",
+        "line": 18,
+        "symbol": "",
+        "snippet": "String apiKey = [REDACTED]",
+        "raw_line_hash": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "source_refs": [{"artifact": "delta_findings.json", "source_id": "R-SEC-2.6.2|0123456789abcdef"}],
+      "rule_id": "R-SEC-2.6.2",
+      "clause": "2.6.2",
+      "first_seen_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "last_seen_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fixed_commit": "",
+      "history": [
+        {"commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "status": "fixed_pending", "at": "2026-12-24T16:00:00+08:00", "note": "原证据消失，等待复测"}
+      ]
+    }
+  ]
+}

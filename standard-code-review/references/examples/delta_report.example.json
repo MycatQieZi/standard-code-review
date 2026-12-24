@@ -1,0 +1,29 @@
+{
+  "schema": "code-audit/delta/v1",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "baseline_run_id": "aaaaaaaaaaaa-20261224T070000.000000Z",
+  "conclusion": "待人工确认（新增、复发或待关闭问题需要复核）",
+  "scope": {
+    "scan_files": ["src/main/java/demo/Demo.java"],
+    "inherited_files": ["src/main/java/demo/Other.java"],
+    "not_reviewed": [],
+    "not_rechecked_detectors": ["auth_coverage"]
+  },
+  "counts": {"new": 1},
+  "items": [
+    {
+      "issue_id": "I-0123456789abcdef",
+      "kind": "新增初筛候选",
+      "title": "2.6.2 密钥与凭据",
+      "severity": "high",
+      "status": "new",
+      "verification": "pending",
+      "redline": true,
+      "evidence": {"file": "src/main/java/demo/Demo.java", "line": 18, "snippet": "String apiKey = [REDACTED]"},
+      "first_seen_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "last_seen_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

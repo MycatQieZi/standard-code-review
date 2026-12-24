@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24T16:00:00+08:00",
+    "root": "/workspace/demo",
+    "rules_version": "1.0.0",
+    "spec_source": "代码编写与安全审计规范.docx",
+    "level": "L1",
+    "files_scanned": 1,
+    "files": ["src/main/java/demo/Demo.java"],
+    "file_hashes": {
+      "src/main/java/demo/Demo.java": "5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    "scope": "partial",
+    "summary": {"detected": 1},
+    "boundary": "只读初筛；证据与结论分离；未执行要落盘；不构成审计结论"
+  },
+  "findings": [
+    {
+      "finding_id": "R-SEC-2.6.2#01",
+      "rule_id": "R-SEC-2.6.2",
+      "clause": "2.6.2",
+      "title": "密钥与凭据",
+      "level": "L1",
+      "severity_base": "high",
+      "waivable": false,
+      "automation": "AUTO",
+      "gb": [],
+      "top10": [],
+      "source_ref": ["代码编写与安全审计规范 2.6.2"],
+      "status": "detected",
+      "evidence": "命中硬编码凭据候选",
+      "rule_version": "1.0.0",
+      "detected_at": "2026-12-24T16:00:00+08:00",
+      "location": {
+        "file": "src/main/java/demo/Demo.java",
+        "line": 18,
+        "snippet": "String apiKey = [REDACTED]"
+      },
+      "fingerprint": "6666666666666666666666666666666666666666666666666666666666666666",
+      "note": "工具初筛，须人工确认是否构成真实缺陷"
+    }
+  ]
+}

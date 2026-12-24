@@ -1,0 +1,31 @@
+{
+  "schema": "code-audit/manifest/v1",
+  "run_id": "bbbbbbbbbbbb-20261224T080000.000000Z",
+  "audit_mode": "incremental",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "project": "demo",
+  "root": "/workspace/demo",
+  "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "commit_bound": true,
+  "baseline_run_id": "aaaaaaaaaaaa-20261224T070000.000000Z",
+  "baseline_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "root_full_audit_id": "aaaaaaaaaaaa-20261224T070000.000000Z",
+  "compatibility": {
+    "rules_version": "1.0.0",
+    "rules_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "taxonomy_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "detectors_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "level": "L1",
+    "context": {},
+    "scope": "项目代码库"
+  },
+  "coverage": {
+    "source_files": ["src/main/java/demo/Demo.java"],
+    "scan_files": ["src/main/java/demo/Demo.java"],
+    "inherited_files": [],
+    "not_reviewed": [],
+    "not_rechecked_detectors": ["auth_coverage"]
+  },
+  "artifacts": ["manifest.json", "findings.json", "judgment.json", "issues.json"],
+  "delta_conclusion": "待人工确认（新增、复发或待关闭问题需要复核）"
+}

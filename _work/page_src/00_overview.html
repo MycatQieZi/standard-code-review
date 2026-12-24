@@ -1,0 +1,66 @@
+<section class="content-section" id="overview" data-title="首页 / 两次审计对照">
+<div class="hero">
+<span class="section-kicker">BEFORE / AFTER · FSP-PARENT · 2026-12-18 → 2026-12-23</span>
+<h1>同一项目，两次审计：<br>从 xc-bugfix 到 domestication_v1.0.2</h1>
+<p>同一代码库、同一套 41 条规则、同一 L2 级别，前后做了两次完整的代码安全审计。两次结论都是 <strong>不通过</strong>：有 6 条规则从“不符合”转为“符合”，红线项从 8 条降到 6 条；但仍有 6 条红线不符合、3 条待人工确认，不能对外宣称通过。</p>
+<div class="hero-actions"><a class="btn btn-primary" href="#dashboard">看指标对照 ↓</a><a class="btn" href="#flips">6 条转为符合</a><a class="btn" href="#matrix">检索 41 条规则</a></div>
+<div class="evidence-chain" aria-label="证据追溯链"><span class="chain-node">原始报告与产物</span><span class="chain-arrow">→</span><span class="chain-node">41 条判定矩阵</span><span class="chain-arrow">→</span><span class="chain-node">检测器证据</span><span class="chain-arrow">→</span><span class="chain-node">红队推演</span><span class="chain-arrow">→</span><span class="chain-node">整改优先序</span></div>
+</div>
+
+<div class="kpi-grid" aria-label="核心数字对照">
+<div class="kpi"><span class="kpi-label">红线不符合（不可豁免）</span><div class="kpi-values"><span class="from">8</span><span class="arrow">→</span><span class="to">6</span></div><span class="kpi-note">2.4.1、2.7.2 转为符合；其余 6 条仍在</span></div>
+<div class="kpi"><span class="kpi-label">不符合规则</span><div class="kpi-values"><span class="from">18</span><span class="arrow">→</span><span class="to">12</span></div><span class="kpi-note">41 条规则中；新增不符合 0 条</span></div>
+<div class="kpi"><span class="kpi-label">符合规则</span><div class="kpi-values"><span class="from">10</span><span class="arrow">→</span><span class="to">16</span></div><span class="kpi-note">6 条均由“不符合”转为“符合”</span></div>
+<div class="kpi"><span class="kpi-label">问题汇总（summary）</span><div class="kpi-values"><span class="from">40</span><span class="arrow">→</span><span class="to">33</span></div><span class="kpi-note">高 20→10；中 11→12；低 2→4；待确认 7→7</span></div>
+<div class="kpi"><span class="kpi-label">采信攻击链</span><div class="kpi-values"><span class="from">6</span><span class="arrow">→</span><span class="to">4</span></div><span class="kpi-note">已证实 3→1；待验证 3→3</span></div>
+<div class="kpi"><span class="kpi-label">代码级 Bug</span><div class="kpi-values"><span class="from">6</span><span class="arrow">→</span><span class="to">7</span></div><span class="kpi-note">新清单 7 个均为“已证实”</span></div>
+</div>
+
+<div class="callout danger"><strong>结论仍是“不通过”。</strong> 本次红线不符合（均不可豁免，规范 6.2）：<code>2.6.1</code>、<code>2.6.2</code>、<code>2.6.5</code>、<code>2.7.1</code>、<code>2.7.3</code>、<code>2.8.4</code>。上次的 8 条红线中，<code>2.4.1</code> 与 <code>2.7.2</code> 转为符合；其余 6 条未关闭。</div>
+
+<div class="callout warning"><strong>读这份对照前，先记住四点：</strong>
+<ul class="clean-list">
+<li><strong>结论没变。</strong> 两次都是“不通过”。本轮没有任何规则新增不符合，但 6 条红线仍未关闭。</li>
+<li><strong>趋势指标不是合规评分。</strong> 合规度 32.3% → 51.6%、风险指数 156 → 102 只是实现层趋势度量，不决定结论与门禁，不得对外称合规评分/认证。</li>
+<li><strong>部分“符合”还在等回写。</strong> 新红队在回写表中要求 <code>2.4.1</code>（ATK-03、ATK-04）与 <code>2.5.1</code>（ATK-02）按攻击链证据回写 <code>overrides.json</code> 后重新 judge；本页按正式判定矩阵展示，不擅自改判。</li>
+<li><strong>判定有可见性边界。</strong> 依据是静态源码与仓库配置；网关/WAF、中台侧验签与频控不可见。两次被审目录都疑似脱敏副本（2/42 → 3/49 个敏感配置项为占位符/空值），配置类结论对真实仓库不成立。</li>
+</ul>
+</div>
+
+<h2 class="subheading">两次审计，两个时间点</h2>
+<div class="audit-compare">
+<article class="audit-card before">
+<div class="audit-head"><span class="audit-label">上次审计 · BEFORE</span><span class="tag tag-gray">基线</span></div>
+<p class="audit-branch"><strong>fsp-parent</strong> <span>· 基线分支 xc-bugfix（据本次复核说明）</span></p>
+<ul class="audit-facts">
+<li><span>报告时间</span><strong>2026-12-18T11:32:54+08:00</strong></li>
+<li><span>规则库 / 级别</span><strong>1.0.0 / L2</strong></li>
+<li><span>结论</span><strong class="bad">不通过</strong></li>
+<li><span>红线不符合</span><strong>8 条</strong></li>
+<li><span>规则判定（41）</span><strong>符合 10 · 不符合 18 · 不适用 10 · 待确认 3 · 未执行 0</strong></li>
+<li><span>问题汇总</span><strong>40 项：高 20 / 中 11 / 低 2 / 待确认 7</strong></li>
+<li><span>攻击链 / Bug / CVE</span><strong>6 条（已证实 3）/ 6 个 / 5 条</strong></li>
+<li><span>人工复核</span><strong>23 / 372（6.2%）</strong></li>
+<li><span>匿名接口 / 未关闭</span><strong>46 / 3</strong></li>
+<li><span>扫描文件 / 组件清单</span><strong>472 / 88（精确版本 47）</strong></li>
+</ul>
+</article>
+<article class="audit-card after">
+<div class="audit-head"><span class="audit-label">本次审计 · AFTER</span><span class="tag tag-green">本轮</span></div>
+<p class="audit-branch"><strong>fsp-parent</strong> <span>· 本分支 domestication_v1.0.2</span></p>
+<ul class="audit-facts">
+<li><span>报告时间</span><strong>2026-12-23T16:33:59+08:00</strong></li>
+<li><span>规则库 / 级别</span><strong>1.0.0 / L2</strong></li>
+<li><span>结论</span><strong class="bad">不通过</strong></li>
+<li><span>红线不符合</span><strong>6 条</strong></li>
+<li><span>规则判定（41）</span><strong>符合 16 · 不符合 12 · 不适用 10 · 待确认 3 · 未执行 0</strong></li>
+<li><span>问题汇总</span><strong>33 项：高 10 / 中 12 / 低 4 / 待确认 7</strong></li>
+<li><span>攻击链 / Bug / CVE</span><strong>4 条（已证实 1）/ 7 个 / 6 条（5 MEDIUM + 1 LOW）</strong></li>
+<li><span>人工复核</span><strong>29 / 375（7.7%）</strong></li>
+<li><span>匿名接口 / 未关闭</span><strong>38 / 1</strong></li>
+<li><span>扫描文件 / 组件清单</span><strong>484 / 89（精确版本 48）</strong></li>
+</ul>
+</article>
+</div>
+<p class="table-note">问题汇总条数来自两份 summary 报告：旧版 40 项、新版 33 项。它与 41 条规则矩阵不是同一层，不能直接用“40→33”推导合规变化。详细口径见 <a href="#method">阅读口径</a>。</p>
+</section>

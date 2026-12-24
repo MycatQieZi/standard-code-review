@@ -1,0 +1,115 @@
+<section class="content-section" id="dashboard" data-title="对照仪表盘">
+<div class="section-heading"><div class="section-number">02</div><div><span class="section-kicker">DASHBOARD · BEFORE / AFTER</span><h2>对照仪表盘：6 条转符合，6 条红线仍在</h2><p>先看总盘。红线由 8 条降到 6 条，不符合由 18 条降到 12 条；但结论仍是不通过，因为 6 条红线一条未少。</p></div></div>
+
+<h3 class="subheading" id="verdicts">判定分布：只有“不符合 → 符合”这一种变化</h3>
+<div class="ba-bars" role="group" aria-label="41 条规则在两次审计中的判定分布">
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>符合</strong><span>有证据支撑</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:24.4%"></i></div><b>10</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:39.0%"></i></div><b>16</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>不符合</strong><span>仍需整改</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:43.9%"></i></div><b>18</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:29.3%"></i></div><b>12</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>不适用</strong><span>须有实质理由</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:24.4%"></i></div><b>10</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:24.4%"></i></div><b>10</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>待人工确认</strong><span>不参与“通过”</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:7.3%"></i></div><b>3</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:7.3%"></i></div><b>3</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>未执行</strong><span>规则判定层面为 0</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"></div><b>0</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"></div><b>0</b></div>
+</div></div>
+</div>
+<p class="table-note">每条规则的判定可在 <a href="#matrix">41 条规则对照</a> 中筛选查看。两次合计均为 41 条；除 6 条“不符合→符合”外，其余 35 条判定不变。</p>
+
+<div class="callout neutral"><strong>红线流转：</strong>上次 8 条（<code>2.4.1</code>、<code>2.6.1</code>、<code>2.6.2</code>、<code>2.6.5</code>、<code>2.7.1</code>、<code>2.7.2</code>、<code>2.7.3</code>、<code>2.8.4</code>）→ 本次 6 条（<code>2.6.1</code>、<code>2.6.2</code>、<code>2.6.5</code>、<code>2.7.1</code>、<code>2.7.3</code>、<code>2.8.4</code>）。移出红线的是 <code>2.4.1</code> 与 <code>2.7.2</code>；新增红线 <strong>0 条</strong>。</div>
+
+<h3 class="subheading" id="metrics">关键指标对照</h3>
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="关键指标两次审计对照">
+<thead><tr><th scope="col">指标</th><th scope="col">上次 · 2026-12-18</th><th scope="col">本次 · 2026-12-23</th><th scope="col">变化 / 备注</th></tr></thead>
+<tbody>
+<tr><td>规范符合性结论</td><td><strong>不通过</strong></td><td><strong>不通过</strong></td><td>不变；两次都有红线不符合</td></tr>
+<tr><td>红线不符合（不可豁免）</td><td>8 条</td><td>6 条</td><td>−2；<code>2.4.1</code>、<code>2.7.2</code> 转为符合</td></tr>
+<tr><td>规则判定（41 条）</td><td>符合 10 / 不符合 18 / 不适用 10 / 待确认 3 / 未执行 0</td><td>符合 16 / 不符合 12 / 不适用 10 / 待确认 3 / 未执行 0</td><td>符合 +6；不符合 −6</td></tr>
+<tr><td>合规度（趋势指标）</td><td>32.3%</td><td>51.6%</td><td>+19.3 个百分点；<strong>非规范评分</strong></td></tr>
+<tr><td>风险指数（趋势指标）</td><td>156</td><td>102</td><td>−54；<strong>非规范评分</strong></td></tr>
+<tr><td>问题汇总（summary）</td><td>40 项（高 20 / 中 11 / 低 2 / 待确认 7）</td><td>33 项（高 10 / 中 12 / 低 4 / 待确认 7）</td><td>−7；与规则矩阵不是同一层</td></tr>
+<tr><td>采信攻击链</td><td>6 条（已证实 3 / 待验证 3）</td><td>4 条（已证实 1 / 待验证 3）</td><td>−2；最优先均为 ATK-01</td></tr>
+<tr><td>代码级 Bug</td><td>6 个</td><td>7 个</td><td>+1；新清单全部为“已证实”</td></tr>
+<tr><td>组件漏洞</td><td>5 条（MEDIUM 5）</td><td>6 条（MEDIUM 5 + LOW 1）</td><td>+1 个 LOW（新增 jasypt-spring-boot）</td></tr>
+<tr><td>查询组件 / 命中漏洞组件</td><td>40 / 2</td><td>41 / 3</td><td>+1 / +1</td></tr>
+<tr><td>扫描文件 / 模块 / 组件清单</td><td>472 / 9 / 88（精确 47，未定 41）</td><td>484 / 9 / 89（精确 48，未定 41）</td><td>文件 +12；组件 +1；未定版本仍 41</td></tr>
+<tr><td>人工复核 / 主源码文件</td><td>23 / 372（6.2%）</td><td>29 / 375（7.7%）</td><td>复核文件 +6</td></tr>
+<tr><td>匿名接口 / 未关闭</td><td>46 / 3</td><td>38 / 1</td><td>匿名接口 −8；未关闭 −2</td></tr>
+<tr><td>外部连接 / 明文 HTTP 目标</td><td>17 / 8</td><td>21 / 10</td><td>+4 / +2</td></tr>
+<tr><td>密钥与凭据 / 弱值</td><td>57 / 13</td><td>67 / 16</td><td>+10 / +3</td></tr>
+<tr><td>历史提交命中（扫描提交）</td><td>23（300）</td><td>23（300）</td><td>不变</td></tr>
+<tr><td>疑似脱敏配置项 / 文件</td><td>2/42（2 个文件）</td><td>3/49（3 个文件）</td><td>两次均疑似脱敏副本</td></tr>
+<tr><td>未执行步骤</td><td>2 步（21、24）</td><td>2 步（21、24）</td><td>不变；均缺 mvn / --tree-file 等前提</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">“问题汇总”把规范不符合项、攻击链、Bug、CVE、匿名接口等按风险级别和问题类型归并，允许一个组件/条目拆成多项，因此不是 41 条规则的另一种写法。高由 20 降到 10，也不等于消除了 10 条规则红线——红线是 8→6。</p>
+
+<h3 class="subheading" id="issues">问题类型 × 风险级别：上次 40 项 → 本次 33 项</h3>
+<div class="duo-tables">
+<div>
+<p class="table-caption">上次 · 2026-12-18 <span>40 项</span></p>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="上次问题类型与风险级别分布">
+<thead><tr><th scope="col">问题类型</th><th scope="col">高</th><th scope="col">中</th><th scope="col">低</th><th scope="col">待确认</th><th scope="col">合计</th></tr></thead>
+<tbody>
+<tr><td>第三方组件与供应链</td><td>1</td><td>6</td><td>—</td><td>—</td><td>7</td></tr>
+<tr><td>Web 前端与 API 安全</td><td>3</td><td>1</td><td>1</td><td>—</td><td>5</td></tr>
+<tr><td>密码学应用</td><td>5</td><td>—</td><td>—</td><td>—</td><td>5</td></tr>
+<tr><td>数据保护与个人信息</td><td>3</td><td>1</td><td>—</td><td>1</td><td>5</td></tr>
+<tr><td>业务逻辑与数据校验</td><td>3</td><td>1</td><td>—</td><td>—</td><td>4</td></tr>
+<tr><td>安全编码与架构</td><td>1</td><td>1</td><td>1</td><td>1</td><td>4</td></tr>
+<tr><td>授权与访问控制</td><td>2</td><td>1</td><td>—</td><td>1</td><td>4</td></tr>
+<tr><td>匿名接口处置</td><td>1</td><td>—</td><td>—</td><td>1</td><td>2</td></tr>
+<tr><td>认证与会话管理</td><td>1</td><td>—</td><td>—</td><td>1</td><td>2</td></tr>
+<tr><td>安全日志与错误处理</td><td>—</td><td>—</td><td>—</td><td>2</td><td>2</td></tr>
+<tr><td><strong>合计</strong></td><td><strong>20</strong></td><td><strong>11</strong></td><td><strong>2</strong></td><td><strong>7</strong></td><td><strong>40</strong></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div>
+<p class="table-caption">本次 · 2026-12-23 <span>33 项</span></p>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="本次问题类型与风险级别分布">
+<thead><tr><th scope="col">问题类型</th><th scope="col">高</th><th scope="col">中</th><th scope="col">低</th><th scope="col">待确认</th><th scope="col">合计</th></tr></thead>
+<tbody>
+<tr><td>第三方组件与供应链</td><td>1</td><td>7</td><td>1</td><td>—</td><td>9</td></tr>
+<tr><td>密码学应用</td><td>4</td><td>1</td><td>—</td><td>—</td><td>5</td></tr>
+<tr><td>数据保护与个人信息</td><td>2</td><td>—</td><td>2</td><td>1</td><td>5</td></tr>
+<tr><td>Web 前端与 API 安全</td><td>1</td><td>2</td><td>1</td><td>—</td><td>4</td></tr>
+<tr><td>安全编码与架构</td><td>1</td><td>1</td><td>—</td><td>1</td><td>3</td></tr>
+<tr><td>业务逻辑与数据校验</td><td>1</td><td>1</td><td>—</td><td>—</td><td>2</td></tr>
+<tr><td>安全日志与错误处理</td><td>—</td><td>—</td><td>—</td><td>2</td><td>2</td></tr>
+<tr><td>匿名接口处置</td><td>—</td><td>—</td><td>—</td><td>1</td><td>1</td></tr>
+<tr><td>授权与访问控制</td><td>—</td><td>—</td><td>—</td><td>1</td><td>1</td></tr>
+<tr><td>认证与会话管理</td><td>—</td><td>—</td><td>—</td><td>1</td><td>1</td></tr>
+<tr><td><strong>合计</strong></td><td><strong>10</strong></td><td><strong>12</strong></td><td><strong>4</strong></td><td><strong>7</strong></td><td><strong>33</strong></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<h3 class="subheading" id="moves">规则流转：没有新增不符合</h3>
+<div class="move-grid">
+<div class="move-card flip"><span class="move-value">6</span><span class="move-label">不符合 → 符合</span><span class="move-detail">2.2.3、2.3.2、2.4.1、2.5.1、2.5.2、2.7.2</span></div>
+<div class="move-card"><span class="move-value">10</span><span class="move-label">保持符合</span><span class="move-detail">两次判定均为“符合”的其余 10 条</span></div>
+<div class="move-card"><span class="move-value">12</span><span class="move-label">保持不符合</span><span class="move-detail">6 条红线 + 6 条 P1；全部在旧报告中也已是不符合</span></div>
+<div class="move-card"><span class="move-value">10</span><span class="move-label">保持不适用</span><span class="move-detail">两次均给出相同的实质理由</span></div>
+<div class="move-card"><span class="move-value">3</span><span class="move-label">保持待人工确认</span><span class="move-detail">2.7.4、2.9.1、2.9.2；不参与“通过”</span></div>
+<div class="move-card"><span class="move-value">0</span><span class="move-label">新增不符合 · 未执行</span><span class="move-detail">本轮没有其他方向的判定变化；规则判定未执行 0 条</span></div>
+</div>
+<p class="table-note">合计 6 + 10 + 12 + 10 + 3 = 41。旧报告 18 条不符合中的 6 条转符合、其余 12 条保留；不存在新增不符合，也不存在符合→不符合的回落。</p>
+</section>

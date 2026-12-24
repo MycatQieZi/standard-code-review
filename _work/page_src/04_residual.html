@@ -1,0 +1,150 @@
+<section class="content-section" id="residual" data-title="仍未通过：红线 / 限期 / 待确认">
+<div class="section-heading"><div class="section-number">04</div><div><span class="section-kicker">STILL NON-COMPLIANT · 12 RULES</span><h2>仍未通过：6 条红线 + 6 条限期整改</h2><p>本次不符合项从 18 条收窄到 12 条，全部是上次已不符合的条款：6 条红线（P0）与 6 条非红线（P1）。另保留 3 条待人工确认与 10 条不适用。</p></div></div>
+<div class="callout danger"><strong>没有新增不符合，也没有新增红线。</strong> 本次 12 条不符合全部在旧报告中已经是不符合；红线从 8 条降至 6 条，减少的 <code>2.4.1</code> 与 <code>2.7.2</code> 已在上节说明。但剩余 6 条红线是不可豁免项，结论仍为“不通过”。</div>
+
+<h3 class="subheading" id="redlines">P0 · 6 条红线不符合（不可豁免）</h3>
+<div class="rule-list">
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.6.1</span><span class="rule-title">敏感数据加密、禁弱算法</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>AESUtil 仍使用 <code>Cipher.getInstance("AES")</code> 的默认 ECB 模式（<code>AESUtil.java:38</code>、<code>:94</code>）；密钥由硬编码常量经 SHA-256 派生，并保留 SHA1PRNG 旧派生兜底（<code>:24</code>、<code>:107-126</code>）；已用于业务响应字段加解密（<code>AbstractBaseService.java:258</code>）。ECB 下相同明文得到相同密文，密钥公开在源码中等同于明文传输。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次已因相同的 AESUtil 问题不符合；本次仍未整改（新 Bug BUG-01 标注“未整改”）。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.6.2</span><span class="rule-title">禁止硬编码密钥/口令/私钥</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span><span class="tag tag-amber">部分整改</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>已整改项：<code>sm2.req.private.key</code> 已改为 Jasypt <code>ENC()</code> 密文（<code>application.properties</code>）；<code>ftp.upload.password</code> 各环境 <code>ENC()</code>；Redis 口令改为 RSA 加密存储。残留项：<code>datasource.fcc.password</code> 在 sit/uat/gray/prod 四环境仍为明文（<code>application-sit.properties:16</code> 等）；<code>h5.post.aes.key</code> 仍为明文 16 位 hex（sit:92、uat:98、local:69）；<code>application-local.properties</code> 另含本地明文口令；git 历史 23 条凭据命中仍未净化（含旧签名 secret、SM2 私钥历史提交）；SM2 与 h5 AES 密钥未见轮换证据。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次是硬编码密钥常量、SM2 私钥明文入库（<code>application.properties:56</code>）并被日志完整输出、git 历史 23 条命中；本次 SM2 私钥与 ftp/Redis 口令已有加密整改，但配置明文、git 历史和密钥轮换仍未清。日志残留另见 2.7.3。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。新 BUG-02 与此条对应。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.6.5</span><span class="rule-title">TLS 1.2+ 与证书校验</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>出站通道仍有 31 处明文 http（<code>application-{prod,gray,uat,sit}.properties</code> 中台 <code>http://18.x:35001</code>、<code>UserInterceptor.java:45</code> http 跳转等）；FTP 为明文 ftp；Redis 未启用 TLS；jdbc 未启用 SSL。缓解因素：均为机构内网段、Redis 口令已 RSA 加密、Jasypt 启用；代码层没有强制 TLS 1.2+。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次按出站通道列了 8 个明文通道（中台 http、FTP/SFTP、Redis、jdbc、UserInterceptor 等）；本次按明文 http 命中记 31 处。两次计数口径不同（通道 vs 扫描命中），不能直接相减；两次均是不符合的红线。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.7.1</span><span class="rule-title">敏感数据范围与信任边界</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span><span class="tag tag-amber">部分收敛</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>信任边界已显著收敛（上次审计缺口已整改：<code>/restful/midware/**</code> 匿名透传、<code>/sync/*</code> 匿名触发均已消除，见 2.5.1），但仍有：38 个匿名接口对外可达性无网关证据（<code>gateway.json</code> 证据 0 条）不可判；<code>/zytoetrade/zhywtqyjgbc</code> 匿名且接收原始参数直传中台，验签依赖中台侧（<code>ZyToWechatContorller.java:24-27</code>），属源码外信任依赖；敏感数据（证件号/手机号）在匿名自助流程中原样入下游。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次的两个边界缺口是 <code>/restful/midware/**</code> 任意中台功能透传与 <code>/sync/*</code> 匿名触发，另有 46 个匿名接口无网关证据；本次前两项已消除，剩余 38 个匿名接口、招行回调匿名直传、敏感数据原样入下游，仍不符合。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.7.3</span><span class="rule-title">日志不记录明文口令/完整卡号/身份证号</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span><span class="tag tag-amber">部分整改</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>残留 2 处敏感日志：SM2 私钥 hex 完整写入 info 日志（<code>PwdEncryptUtils.java:144</code> 的 <code>generateKey</code>；本分支无生产调用方，为开发测试工具方法，但方法随 fsp-core 生产构件发布）；SFTP 私钥文件路径完整入日志（<code>SFTPUtils.java:137</code>）。上次审计的 token 全文日志 2 处已修复。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次有 4 处敏感凭据/令牌日志：SM2 私钥、SFTP 私钥信息、token 全文 2 处（<code>response_leak.json</code> LEAK-001~004）。本次 token 全文日志已修复；仍残留 SM2 私钥与 SFTP 路径 2 处（<code>response_leak_scan</code> 命中 4→2）。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。新 BUG-04、BUG-05 与此条对应。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.8.4</span><span class="rule-title">无调试代码/后门/逻辑炸弹/外链</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>生产构件内仍保留 3 处测试直通后门路径：<code>requestNo=88888888</code> + <code>h5Test=1</code> 时免短信核验进入改密流程——重置登录密码 <code>PasswordServiceImpl.java:68</code>、修改交易密码 <code>UserServiceImpl.java:1175</code>、手机号换密 <code>UserServiceImpl.java:2194</code>；另有 h5Test 测试数据分支约 56 处（<code>exposure.json</code>）。当前五环境 sit/uat/gray/prod/local 的 h5Test 均为 0（开关级缓解有效），但后门代码仍随生产包发布，误配置/环境串配即成改密绕过后门。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次也是 3 处（<code>PasswordServiceImpl.java:70-118</code>、<code>UserServiceImpl.java:1047</code>、<code>:2016</code>），h5Test 分支 55 处；上次报告正文提到生产 h5Test=0，红队检查到 sit/uat/gray/prod 均为 0；本次五环境（含新增 local）均为 0。行号与位置有变更，风险未消除。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。新 ATK-03（P2）、exposure_scan 测试开关分支 55→56 与此条对应。</p>
+</div>
+</details>
+</div>
+
+<h3 class="subheading" id="p1">P1 · 6 条非红线不符合（限期整改）</h3>
+<div class="rule-list">
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.2.1</span><span class="rule-title">关键业务参数服务端完整性校验</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">high</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>H5 验签密钥仍直接取自调用方可控的 <code>tradeMode</code> 头（<code>SignatureUtil.java:114-116</code>，<code>getH5Secret</code> 原样返回），攻击者可按相同算法自签（POST 签名串仅含其已知 body、GET 仅含其自填头，<code>SignatureUtil.java:37-51</code>）；签名串无服务端时间戳/nonce 约束；验签异常分支 fail-open（仅记日志后以空串比较）。缓解已落实：<code>sigVersion</code> v1（HmacSHA1）在过滤器硬拒绝（<code>H5SignatureFilter.java:120</code>、<code>:156</code>），且 token（<code>ValidateTokenAspect</code>）仍为第二道门禁。签名作为完整性/防伪层仍可被合法构造，未达规范要求的密钥管理强度。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次已因 H5 验签机制问题不符合（密钥取 tradeMode、签名串仅含 body/自填头、算法可由 sigVersion 降级、无时间戳/nonce、requestNo 自生成）。本次 v1 HmacSHA1 已硬拒绝、token 第二道门禁保留；密钥来源、签名串新鲜度与异常 fail-open 仍在。新 ATK-01 对应此条。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，high。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.3.1</span><span class="rule-title">安全响应头与 CORS 策略</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">medium</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>4 处 <code>@CrossOrigin</code> 未限定 origin：<code>ZyToWechatContorller.java:25</code>、<code>UserController.java:367</code>、<code>:380</code>、<code>:392</code>；<code>server.error.include-stacktrace=never</code> 已配置，未见 CSP/HSTS/X-Frame-Options 等其他安全响应头配置。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次同样是 4 处未限定 origin、未见其他安全响应头；本次 <code>@CrossOrigin</code> 的 4 处也进入新 BUG-06。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，medium。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.3.3</span><span class="rule-title">文件上传白名单/路径穿越防护</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong><code>/user/sfzUpload</code> 无扩展名/大小/MIME 白名单（<code>UserServiceImpl.java:1529-1546</code> 仅判空后 <code>uploadFileToFtp</code>）；该接口挂 <code>@ControllerToken</code>（缓解：需有效会话）且被验签豁免（<code>H5SignatureFilter.java:60</code>）；mapper/pom 的路径初筛命中经核为误报。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次同样缺少扩展名/大小/MIME 白名单（当时行号为 <code>UserServiceImpl.java:1404-1424</code>，并注明被验签豁免）；本次新增注明“挂 @ControllerToken，需有效会话”这一缓解，但缺口仍在。新 BUG-07 与此条对应。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，high。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.8.3</span><span class="rule-title">并发同步、异常不暴露堆栈</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">medium</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong><code>Exceptions.java:34</code> 异常信息疑似直接返回；<code>bug_scan.json</code> 检出异常吞噬候选若干项未见统一处置；缓解：<code>server.error.include-stacktrace=never</code>（<code>application.properties:29</code>）+ 全局异常统一 <code>WeChatBizException</code> 错误码。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>两次均不符合；上次写明异常吞噬 8 项、链式判空候选 291 项，本次变为异常吞噬 9 项、链式 304 项，并补充了全局异常 <code>WeChatBizException</code> 的缓解。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，medium。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.10.1</span><span class="rule-title">SBOM、漏洞组件不引入、及时升级</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>log4j 2.25.3（<code>pom.xml:48</code>）：log4j-core 4 个 MEDIUM CVE（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CVE-2026-49844，修复 2.25.5/2.26.1）；本分支新增 jasypt-spring-boot 3.0.5 引入 1 个 LOW（CVE-2026-9370）。均未升级。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次已记录同样 5 个 log4j MEDIUM CVE，本次仍未升级，并新增本分支引入的 jasypt-spring-boot LOW。stack 中仍有 41 个未解析版本，传递依赖未解析。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，high。新 BUG-03 与此条对应。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.10.3</span><span class="rule-title">自动化漏洞比对与静态分析、外包源码后门审查</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">medium</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>本次已执行 OSV 漏洞比对与静态规则扫描，但仓库内未见常态化自动化漏洞比对/静态分析 CI 配置，持续性要求无法由代码证实。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次理由相同（“本次已执行 OSV 与静态规则扫描，但未见持续配置”）；本次依然无法由代码证实常态化机制。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，medium。</p>
+</div>
+</details>
+</div>
+
+<h3 class="subheading" id="pending">3 条待人工确认：不参与“通过”判定</h3>
+<div class="table-wrap">
+<table class="data-table" aria-label="待人工确认条款">
+<thead><tr><th scope="col">规则</th><th scope="col">要求</th><th scope="col">当前</th><th scope="col">自动化</th></tr></thead>
+<tbody>
+<tr><td><code>2.7.4</code></td><td>高风险场景事前 PIA、代码落实措施</td><td>待人工确认</td><td>MANUAL</td></tr>
+<tr><td><code>2.9.1</code></td><td>安全事件日志可追溯、留存≥6个月</td><td>待人工确认</td><td>SEMI</td></tr>
+<tr><td><code>2.9.2</code></td><td>日志集中防篡改、异常监测告警</td><td>待人工确认</td><td>MANUAL</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">两次均为同 3 条；待人工确认 3、未执行 0。未形成结论的条款不参与“通过”判定，须补采证据后重跑 judge；在此之前不得对外宣称通过。</p>
+
+<h3 class="subheading" id="na">10 条不适用：两次没变</h3>
+<details class="reason-box">
+<summary>展开 10 条不适用理由（两次相同）</summary>
+<div class="reason-body">
+<ul class="clean-list">
+<li><strong>2.1.2 校验前只解码/转义一次：</strong>纯 JSON BFF 接口，无 HTML/模板/URL 多层解码场景，不存在校验前多次解码的输入链。</li>
+<li><strong>2.1.3 输出编码按上下文、最后一步执行：</strong>系统无 HTML 输出（响应全部为 JSON），不存在按上下文输出编码的场景；无模板渲染。</li>
+<li><strong>2.4.2 特权账号 MFA、失败锁定告警：</strong>本系统为面向个人客户的 H5 自助服务，无特权账号/运维管理台体系；登录失败锁定在 2.4.1 判定中已覆盖。</li>
+<li><strong>2.4.4 JWT 签名/有效期/签发者校验、禁 none：</strong>系统未使用 JWT，会话凭证为服务端 Redis 不透明 token（<code>TokenServiceImpl.java:82-101</code>），JWT 签名算法/iss/none 校验要求无适用对象。</li>
+<li><strong>2.6.4 商密算法 SM2/3/4 与密评条件：</strong>传输加密已采用国密 SM2（请求/响应体加解密，<code>PwdEncryptUtils.java:1-106</code> + BouncyCastle sm2p256v1），不涉及 SM3 摘要/SM4 对称使用场景；本次审计范围未收到密评项目书对算法套件的强制要求声明。</li>
+<li><strong>2.8.1 制定并遵循代码编写安全规范：</strong>流程性要求（制定并遵循规范文档），代码审查产物无法判定制度存在性与执行记录，须由制度文档审查覆盖。</li>
+<li><strong>2.8.2 资源使用安全、C/C++ 禁不安全函数：</strong>项目无 C/C++ 源码（技术栈全为 Java 17/Maven，<code>stack.json</code>）；Java 资源使用安全在 2.8.3 与 bug_scan 候选清单中承接。</li>
+<li><strong>2.11.1 C/C++ 缓冲区溢出等排查：</strong>项目无 C/C++ 源码（<code>stack.json</code> 技术栈为 Java 17/Node 无 C 系代码）。</li>
+<li><strong>2.11.3 C# 源码漏洞测试（GB/T 34946）：</strong>项目无 C# 源码（<code>stack.json</code> 技术栈为 Java 17）。</li>
+<li><strong>2.11.4 网银/移动金融客户端源码审计与 SDK 防护：</strong>本项目为服务端基金 H5 BFF（etrade 对接中台），不含网银/移动金融客户端源码与 SDK 防护对象。</li>
+</ul>
+</div>
+</details>
+</section>

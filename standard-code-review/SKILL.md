@@ -15,7 +15,7 @@ agent_created: true
 4. **符合性判定**（单一汇合点）→ 三态判定 + 红线否决 + 趋势度量
 5. **审计报告**（规范 5.4 十一要素）→ 可溯源的报告文件（MD + HTML）
 6. **攻击者视角审视**（红队推演）→ 攻击面初勘 + 攻击链/代码级 Bug，逐条证据回查
-7. **全流程串联**（一键流水线，26 步）→ 背景初调 → 依赖漏洞 → 规则初筛 → 判定 → 报告 → 攻击面/鉴权覆盖/匿名接口处置对账/暴露面/机制体检/身份参数溯源/sink 扩展/代码级缺陷/业务逻辑清单/敏感信息泄露/脱敏副本识别/外部连接清单/密钥凭据清单 → 红队 → 传递依赖/历史密钥/网关证据/许可证 → 覆盖账本 → 最终报告 → 简易版问题汇总
+7. **全流程串联**（一键流水线）→ 背景初调 → 依赖漏洞 → 规则初筛 → 判定 → 报告 → 攻击面/鉴权覆盖/匿名接口处置对账/暴露面/机制体检/身份参数溯源/sink 扩展/代码级缺陷/业务逻辑清单/敏感信息泄露/脱敏副本识别/外部连接清单/密钥凭据清单 → 红队 → 传递依赖/历史密钥/网关证据/许可证 → 覆盖账本 → 最终报告 → 简易版问题汇总
 8. **覆盖增强检测与缺口声明** → L1 暴露面与开关扫描、L2 身份参数溯源与 sink 扩展、L3 机制体检（含加密实现）、P2 传递依赖/历史密钥/网关证据、缺陷类覆盖账本（taxonomy），显式声明「哪些没测、不能据此认定不存在」
 
 9. **人工复核标准化** → 人工判定准入校验（「符合」须附证据位置、豁免须附编号）、复核范围声明、匿名接口处置对账、脱敏副本识别、外部连接清单、密钥凭据清单
@@ -108,7 +108,7 @@ python3 <skill_dir>/scripts/lookup_vulns.py <scan_stack.json> \
 - 输入是 `scan_stack.py --json` 的产物；只查 `pinned=true` 且有 PURL 的组件，未固定的跳过并列入 `skipped`。
 - 数据源为 **OSV**（https://osv.dev，公开、免密钥）。流程：`querybatch` 批量拿漏洞 ID → 按 ID 并发取详情（summary/严重度/CVE/修复版本/参考链接），有本地缓存与失败降级。
 - 严重度取 OSV 的 `database_specific.severity`（CRITICAL/HIGH/MODERATE/LOW），缺失时从 CVSS 向量推断。
-- `--batch-size`（默认100）、`--timeout`（默认30秒）、`--severity`（按等级过滤，预留）。
+- `--batch-size`（默认500）、`--timeout`（默认30秒）；详情查询默认 12 workers 并发，公共 OSV 实例仍需控制调用频率。
 - 报告 JSON 顶层含 `summary`（查询数、有漏洞组件数、漏洞总数、各严重度计数、失败数、跳过数）、`components[]`（每个组件的漏洞明细，按最高严重度排序）、`skipped[]`。
 
 ### 汇报要点
@@ -133,6 +133,8 @@ python3 <skill_dir>/scripts/audit_engine.py <项目根目录> \
   --md   <输出目录>/findings.md
 ```
 - `--level` L1/L2/L3：按规范附录二选适用级别（默认 L1）；**累积语义**，L2 激活 L1+L2，L3 激活全部。
+- 其他参数：`--rules` 指定规则库；`--include/--exclude` 使用逗号分隔 glob；`--files-from` 接收 JSON 数组或含 `scan_files` 的对象；`--max-bytes` 默认 5MiB；`--quiet` 抑制摘要。
+- `--files-from` 空数组表示扫描 0 个文件，不会退化为全量遍历。实际范围以 `findings.meta.files` 为准，`file_hashes` 记录实际读取字节。
 - 只产「规则ID+位置+事实」四种状态：detected / not_found / not_executed / manual_required。
 - **只读**：不改源码、不自动修复；命中证据已脱敏（凭据/证件/卡号）。
 - 缺 `--scan-json` 时 2.10.1 供应链规则记 not_executed，**不写通过**。
@@ -185,18 +187,21 @@ python3 <skill_dir>/scripts/auth_coverage.py <项目根> \
 
 # 2) 人工/Agent 读 surface.json + auth_coverage.json + findings.json + 代码，写 attack_paths.json
 
-# 3) 证据回查 + 成文：证据/条款号/枚举不合法的条目自动进「未采信项」
+# 3) 版本/证据回查 + 成文：格式无效进「未采信」，历史/过期/冲突进「待复核」
 python3 <skill_dir>/scripts/redteam.py --root <项目根> \
   --paths <输出目录>/attack_paths.json --judgment <输出目录>/judgment.json \
+  --target-commit <实际被审commit> \
+  --auth-coverage <输出目录>/auth_coverage.json --identity <输出目录>/identity.json \
   --out <输出目录>/redteam.md --json <输出目录>/redteam.json --html <输出目录>/redteam.html
 ```
-- 每条攻击链/代码级 Bug 必须锚定 `file:line`，由 `redteam.py` 回查存在性与行号范围；查不到即不采信。
+- 每条攻击链/代码级 Bug 必须锚定 `file:line`；“已证实”还须绑定当前 commit/源码树指纹、复核人、复核时间和每段 `snippet` 指纹。
 - `rule_refs` 只能引用规则库已有条款；引用不存在的条款整条不采信。
-- 置信度分「已证实 / 待验证」；待验证须写清前置条件（如生产开关已关闭）。
+- 置信度分「已证实 / 待验证」；已证实仅指当前版本静态代码证据链完整，动态验证固定为 `not_executed`。
+- 自动发现的旧 attack_paths 只作 `stale` 草稿；增量继承标 `inherited`；证据变化标 `needs_review`，结构化前提矛盾标 `conflicted`，均不得计为本轮已证实。
 - 只读：不生成可执行载荷、不对目标发起请求。
 - **规则盲区补位**：正则/AST 规则覆盖不了「接口根本没挂鉴权」「任意参数透传下游」这类设计级缺陷，由 `auth_coverage.py`
   从「鉴权机制 → 是否覆盖到接口」反推匿名入口，并标记透传/代理型接口（匿名+透传=高危设计面）。
-- 输出：结论速读 → 已证实攻击链 → 待验证攻击链 → 代码级 Bug 清单 → 未采信项 → 修复优先序 → 与合规判定的回写关系。
+- 输出：结论速读 → 本轮静态已证实 → 待验证 → 代码级 Bug → 历史/过期/冲突待复核 → 未采信项 → 修复优先序 → 回写关系。
 - 边界：**不改合规结论**；已证实攻击链要影响判定，须回写 overrides.json 重新 judge。
 - 规则盲区补位另有三个检测器（不必全量流水线也可单独跑，见能力八）：
   `exposure_scan.py`（配置/开关/调试残留）、`mechanism_checks.py`（验签/认证/会话机制）、`coverage_matrix.py`（覆盖账本）。
@@ -219,13 +224,13 @@ python3 <skill_dir>/scripts/audit_pipeline.py <项目根> --out <输出目录> \
   --level L2 --context '{"sensitive_personal":true}' \
   [--overrides <输出目录>/overrides.json] [--attack-paths <输出目录>/attack_paths.json] \
   [--skip-vulns] [--mode auto|full|incremental] [--target HEAD] \
-  [--baseline <历史快照>] [--issue-reviews <复核.json>]
+  [--baseline <历史快照>] [--base-commit <旧报告commit>] [--issue-reviews <复核.json>]
 ```
 自动依次执行并落盘：scan_stack → lookup_vulns → audit_engine → judge → report → attack_surface → auth_coverage →
 exposure_scan → mechanism_checks → identity_flow → sink_scan → bug_scan → biz_logic_checklist → response_leak_scan →
 sanitization_check → outbound_scan → secret_inventory → endpoint_disposition → redteam → deps_resolve → history_secrets →
 gateway_evidence → license_check → coverage_matrix → **final_report.md/.html** → **summary_report.md/.html/.json（简易版问题汇总）**；
-每步状态写入 `pipeline.json`（done / failed / skipped / not_executed）。
+每步状态写入 `pipeline.json`（done / failed / not_executed / inherited，许可证等步骤还可能出现 partial）。
 
 关键约定：
 - **人工输入可选但显式降级**：无 `overrides.json` → 判定全为「待人工确认」→ 结论「未能形成结论」；
@@ -247,6 +252,8 @@ gateway_evidence → license_check → coverage_matrix → **final_report.md/.ht
 
 - `--mode auto` 为默认：无快照时全量；存在兼容快照时，基于最近快照的 target commit 到当前 HEAD 做增量。
 - `--mode full` 强制全量并建立新基线；`--mode incremental` 只允许增量，无法安全执行时直接失败。
+- 增量默认使用基线中的有效 overrides；要应用本轮新判定须显式传 `--overrides`。更新攻击链须显式传 `--attack-paths` 并接受全量复核，阶段 2 不在增量中重写红队输入。
+- `--baseline` 指向旧版 JSON 产物时，须同时用 `--base-commit` 确认其实际版本；也可先用 `audit_snapshot.py import-legacy` 导入。
 - 干净 Git 项目的全量审计会把目标 commit 展开为独立快照，所有源码检测器读取同一副本，避免运行中工作区变化污染结果；无法完整建立快照时退化为工作区审计且 `commit_bound=false`。
 - 当前扫描工作区，因此 `--target` 必须等于 HEAD。增量要求已跟踪文件无未提交修改；遇到未跟踪（含 ignored）文件回退全量，且全量快照不会误标为 commit 已绑定。
 - 依赖/构建清单、路由/鉴权、加密/签名/令牌、全局配置变化，以及规则/检测器/审计上下文变化，自动回退全量。
@@ -258,7 +265,7 @@ gateway_evidence → license_check → coverage_matrix → **final_report.md/.ht
 2. 局部 `not_found` 只代表本轮文件未命中，不能覆盖其他基线证据。
 3. 非局部检测器产物在增量轮次标记 `inherited`，不表示本轮重新执行；详见 `review_plan.json`。
 4. 新增规则命中记为「新增初筛候选」，须人工确认，不直接判不通过。
-5. 原证据消失只进入 `fixed_pending`；提供复测证据和复核人后才能转为 `fixed`；复发沿用原 `issue_id`。
+5. 一般问题原证据消失只进入 `fixed_pending`；红队证据行变化仅进入待复核，不自动判修复。提供复测证据和复核人后才能转为 `fixed`；复发沿用原 `issue_id`。
 6. 只有本轮真实新证据或人工明确重开才能把已关闭问题标为 `reopened`，继承旧产物不算复发。
 7. 仓库子目录会把 diff 路径转换为被审目录相对路径，越界变更回退全量；实际被跳过的大文件/二进制文件进入未审查项，不能失效旧证据。
 8. 引擎记录实际读取字节的 SHA-256，发布前与目标 commit blob 比对；运行中脏写后恢复也不能绑定错误快照，增量还会复核 HEAD 与工作区状态。
@@ -292,10 +299,13 @@ gateway_evidence → license_check → coverage_matrix → **final_report.md/.ht
 
 ```bash
 python3 <skill_dir>/scripts/audit_snapshot.py import-legacy <旧产物目录> \
-  --root <项目根> --out <项目根>/.audit --base-commit <实际commit> --level L2
+  --root <项目根> --out <项目根>/.audit --base-commit <实际commit> \
+  --level <原审计级别> --context '<原上下文JSON>' --scope '<原审计范围>'
 ```
 
-回归验证：`python3 <skill_dir>/tests/selftest.py` 与 `python3 <skill_dir>/tests/test_incremental.py`。
+`--level` 默认 L1、`--context` 默认 `{}`、`--scope` 默认为空；正式导入应显式填写旧报告原值，并与后续审计保持一致。
+
+回归验证：`python3 <skill_dir>/tests/selftest.py`、`python3 <skill_dir>/tests/test_incremental.py` 与 `python3 <skill_dir>/tests/docs_check.py`。
 
 ## 能力八：覆盖增强检测与缺口声明
 
@@ -329,7 +339,7 @@ python3 <skill_dir>/scripts/sink_scan.py <项目根> --json <out>/sinks.json --m
 # P2 供应链与源码外证据
 python3 <skill_dir>/scripts/deps_resolve.py <项目根> --stack <out>/stack.json [--tree-file tree.txt] \
   --json <out>/deps_tree.json --md <out>/deps_tree.md
-python3 <skill_dir>/scripts/history_secrets.py <项目根> --json <out>/history_secrets.json --md <out>/history_secrets.md
+python3 <skill_dir>/scripts/history_secrets.py <项目根> [--max-commits 300] --json <out>/history_secrets.json --md <out>/history_secrets.md
 python3 <skill_dir>/scripts/gateway_evidence.py <项目根> --json <out>/gateway.json --md <out>/gateway.md
 
 # 复核标准化四件套（脱敏副本 / 外部连接 / 密钥清单 / 匿名接口处置对账）
@@ -367,7 +377,7 @@ python3 <skill_dir>/scripts/summary_report.py <输出目录> --project "项目�
 ```
 全流程流水线会在最终报告之后自动生成；人工判定更新后可单独重跑。
 
-- **只收录需要修复和处理的问题**：规范不符合项（含红线标记）、已证实/待验证攻击链、采信的代码级 Bug、组件公开漏洞、高风险许可证/恶意包、未处置的匿名接口（匿名且透传的按高风险单列）。
+- **只收录需要修复和处理的问题**：规范不符合项（含红线标记）、本轮已证实/待验证攻击链、采信的代码级 Bug、历史/过期/冲突待复核项（按待确认）、组件公开漏洞、高/中风险许可证与恶意包、未处置的匿名接口。
 - 不收录符合项与检测器原始候选（bug_scan/sink/identity 的候选需人工分诊后写入 attack_paths.json 或 overrides 才会进入）。
 - 排序：严重 > 高 > 中 > 低 > 未定级 > 待确认；同级内按**问题类型**（规范条款所属问题域：输入验证与输出编码 / 认证与会话管理 / 密码学应用 / 数据保护与个人信息 / 授权与访问控制 / 第三方组件与供应链 …）分组，红线优先。
 - 文首给出「问题类型 × 风险级别」分布表；缺失的来源产物在文末明示，不静默省略。
@@ -396,6 +406,7 @@ python3 <skill_dir>/scripts/summary_report.py <输出目录> --project "项目�
 - `sink_scan.py`：sink 扩展（L2，只读），8 类危险汇聚点的 source→sink 候选。
 - `deps_resolve.py`：传递依赖解析（读 `--tree-file` 或跑 `mvn -o dependency:tree`；缺失记 not_executed）。
 - `history_secrets.py`：历史提交密钥扫描（`git log -p`，脱敏；非 git 记 not_executed）。
+- `history_secrets.py` 默认 `--max-commits=300`，从子目录调用时切换到仓库顶层并读取 `--all` 提交；结果只能声明实际扫描 N 个提交，不能默认声称全部历史已覆盖。
 - `gateway_evidence.py`：网关/WAF 配置证据（nginx/gateway/APISIX/Kong/WAF）。
 - `coverage_matrix.py`：覆盖账本，缺陷类×检测器×命中 → 覆盖与缺口声明。
 - `sanitization_check.py`：脱敏副本识别（敏感配置项是否为占位符；不输出值）。
@@ -414,8 +425,9 @@ python3 <skill_dir>/scripts/summary_report.py <输出目录> --project "项目�
 - `taxonomy.json`：15 个缺陷类（D01–D15）定义（V1.1），对齐 OWASP Top 10 2025 / ASVS 5.0 / 规范条款 / 8 个检测器映射（覆盖账本依据）。
 
 ### tests/
-- `selftest.py`：回归靶场自检（历史漏报场景固化在 `tests/fixtures/legacy_demo`，66 项断言，覆盖 13 个检测器 + judge 准入校验 + 简易汇总）。
+- `selftest.py`：回归靶场自检（历史漏报场景固化在 `tests/fixtures/legacy_demo`，覆盖多个检测器 + judge 准入校验 + 简易汇总）。
 - `test_incremental.py`：多轮全量/增量回归，覆盖 rename、空扫描清单、稳定 ID、待关闭/人工关闭/复发及高风险全量回退。
+- `docs_check.py`：文档链接、脚本引用、CLI 参数、JSON 示例和结论口径检查。
 - `tests/fixtures/legacy_demo/`：故意植入缺陷的最小夹具项目。
 
 ### references/
@@ -423,3 +435,7 @@ python3 <skill_dir>/scripts/summary_report.py <输出目录> --project "项目�
 - `audit-guide.md`：审计执行指南（四层流水线、六条边界、人工判定格式与准入校验、复核过程声明、简易汇总、a 方案评分、限制）。
 - `rules-schema.md`：规则库字段结构与修改方法。
 - `redteam-guide.md`：攻击者视角两步法、attack_paths.json 格式、证据回查与边界。
+- `output-schema.md`：manifest/latest/issues/changes/review_plan/recheck/delta 等 JSON 结构、枚举和兼容规则。
+- `troubleshooting.md`：全量回退、commit 绑定、问题关闭/复发、旧报告导入等故障排查。
+- `documentation-audit.md`：文档与产物一致性审计记录、权威来源和文档差距清单。
+- `examples/`：最小合法快照、人工判定、问题复核和攻击链 JSON 示例。

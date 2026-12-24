@@ -55,6 +55,36 @@ def copy_baseline_artifacts(baseline_dir, run_dir):
         shutil.copy2(src, os.path.join(run_dir, name))
 
 
+def mark_redteam_inherited(run_dir, baseline_commit, target_commit):
+    """基线红队结果只保留为待复核证据，不冒充本轮静态/动态验证。"""
+    path = os.path.join(run_dir, "redteam.json")
+    doc = load_json(path)
+    if not doc:
+        return
+    for item in list(doc.get("paths", []) or []) + list(doc.get("bugs", []) or []):
+        item["_status"] = "待复核"
+        item["freshness"] = "inherited"
+        item["_review_reasons"] = ["本轮增量未重新执行红队语义复核，继承基线 %s" % baseline_commit]
+        old_verification = item.get("verification") or {}
+        item["verification"] = {
+            "static": "pending", "dynamic": "not_executed",
+            "reviewed_commit": old_verification.get("reviewed_commit") or baseline_commit,
+            "reviewer": old_verification.get("reviewer", ""),
+            "reviewed_at": old_verification.get("reviewed_at", ""),
+        }
+        item["provenance"] = {"type": "inherited", "commit": baseline_commit}
+    meta = doc.setdefault("meta", {})
+    meta["input_origin"] = "inherited"
+    meta["baseline_commit"] = baseline_commit
+    meta["target_commit"] = target_commit
+    meta["current_paths"] = 0
+    meta["current_bugs"] = 0
+    meta["review_required_paths"] = len(doc.get("paths", []) or [])
+    meta["review_required_bugs"] = len(doc.get("bugs", []) or [])
+    meta["boundary"] = "基线红队证据继承；本轮未重新做静态语义复核，动态验证未执行"
+    write_json(path, doc)
+
+
 def _context(args):
     if not getattr(args, "context", ""):
         return {}
@@ -401,8 +431,10 @@ def run_incremental(args, baseline, changes, plan, out_root):
     from audit_pipeline import build_final, run_step
     from audit_snapshot import create_run_dir
     root = os.path.abspath(args.root)
+    started = utcnow()
     run_id, run_dir = create_run_dir(out_root, changes["target_commit"])
     copy_baseline_artifacts(baseline["run_dir"], run_dir)
+    mark_redteam_inherited(run_dir, changes["base_commit"], changes["target_commit"])
     P = lambda name: os.path.join(run_dir, name)
     write_json(P("changes.json"), changes)
     with open(P("changes.md"), "w", encoding="utf-8") as fh:
@@ -418,7 +450,15 @@ def run_incremental(args, baseline, changes, plan, out_root):
         row["rule_id"] = (old_by_id.get(row.get("issue_id")) or {}).get("rule_id")
     write_json(P("recheck.json"), {"schema": "code-audit/recheck/v1", "generated_at": utcnow(), "items": rechecks})
 
-    delta_doc = {"meta": {"scope": "partial", "files": []}, "findings": []}
+    baseline_findings = load_json(os.path.join(baseline["run_dir"], "findings.json"))
+    if not baseline_findings:
+        raise RuntimeError("基线缺少 findings.json，无法合并局部结果")
+    empty_meta = deepcopy(baseline_findings.get("meta") or {})
+    empty_meta.update({
+        "generated_at": utcnow(), "root": root, "files_scanned": 0, "files": [],
+        "file_hashes": {}, "scope": "partial", "summary": {},
+    })
+    delta_doc = {"meta": empty_meta, "findings": []}
     if plan["scan_files"]:
         cmd = [root, "--level", args.level, "--files-from", P("review_plan.json"),
                "--json", P("delta_findings.json"), "--md", P("delta_findings.md"), "--quiet"]
@@ -455,9 +495,6 @@ def run_incremental(args, baseline, changes, plan, out_root):
     if hash_errors:
         raise RuntimeError("增量扫描内容与目标 commit 不一致，拒绝发布快照：%s" % hash_errors[:3])
 
-    baseline_findings = load_json(os.path.join(baseline["run_dir"], "findings.json"))
-    if not baseline_findings:
-        raise RuntimeError("基线缺少 findings.json，无法合并局部结果")
     merged = merge_findings(baseline_findings, delta_doc, plan)
     write_json(P("findings.json"), merged)
     ov = effective_overrides(baseline["run_dir"], delta_doc, rechecks, plan, run_dir,
@@ -508,7 +545,7 @@ def run_incremental(args, baseline, changes, plan, out_root):
     args.changes_doc = changes
     args.review_plan = plan
     args.issues_doc = issues_doc
-    build_final(run_dir, args, steps, utcnow())
+    build_final(run_dir, args, steps, started)
     steps.append({"step": "final", "title": "最终报告", "desc": "合并当前快照", "status": "done", "reason": "",
                   "artifacts": ["final_report.md", "final_report.html"]})
     ok, dur, msg = run_step("summary_report.py", [run_dir, "--project", args.project,
@@ -522,7 +559,7 @@ def run_incremental(args, baseline, changes, plan, out_root):
     write_json(P("pipeline.json"), {
         "meta": {"project": args.project, "root": root, "out": run_dir, "level": args.level,
                  "audit_mode": "incremental", "baseline_commit": changes["base_commit"],
-                 "target_commit": changes["target_commit"], "started_at": steps[0].get("at", utcnow()),
+                 "target_commit": changes["target_commit"], "started_at": started,
                  "finished_at": utcnow(), "boundary": "基线+增量；非全量复验"},
         "steps": steps,
     })
@@ -596,7 +633,12 @@ def finalize_full_snapshot(args, run_id, run_dir, out_root, baseline, steps):
     if getattr(args, "issue_reviews", None):
         issues, warnings = apply_issue_reviews(issues, args.issue_reviews, target)
     issues_doc = write_issues(run_dir, issues, target, warnings=warnings)
-    from audit_pipeline import run_step
+    # 初次最终报告生成时 issues 尚未建立；台账落地后重建一次，确保 fixed/obsolete
+    # 不会继续出现在待复核/P2，fixed_pending 与 summary 使用同一生命周期口径。
+    from audit_pipeline import build_final, run_step
+    args.issues_doc = issues_doc
+    pipeline_doc = load_json(os.path.join(run_dir, "pipeline.json"), {}) or {}
+    build_final(run_dir, args, steps, (pipeline_doc.get("meta") or {}).get("started_at") or utcnow())
     ok, dur, msg = run_step("summary_report.py", [run_dir, "--project", args.project,
                             "--json", os.path.join(run_dir, "summary_report.json"),
                             "--md", os.path.join(run_dir, "summary_report.md"),

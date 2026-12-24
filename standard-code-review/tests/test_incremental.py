@@ -16,9 +16,9 @@ SCRIPTS = os.path.join(SKILL, "scripts")
 FIXTURE = os.path.join(HERE, "fixtures", "legacy_demo")
 sys.path.insert(0, SCRIPTS)
 
-from audit_snapshot import apply_issue_reviews, apply_recheck, collect_current_issues, make_issue, merge_issue_history, write_json  # noqa: E402
+from audit_snapshot import apply_issue_reviews, apply_recheck, collect_current_issues, make_issue, merge_issue_history, write_issues, write_json  # noqa: E402
 from git_changes import GitChangeError, collect_changes, verify_scanned_file_hashes  # noqa: E402
-from incremental_planner import plan_incremental  # noqa: E402
+from incremental_planner import plan_incremental, recheck_previous_issues  # noqa: E402
 from incremental_pipeline import merge_findings  # noqa: E402
 from summary_report import attach_issue_identity, collect as collect_summary  # noqa: E402
 import audit_pipeline as pipeline_module  # noqa: E402
@@ -77,6 +77,26 @@ class IncrementalAuditTest(unittest.TestCase):
 
     def current(self, name):
         return load(os.path.join(self.audit, name))
+
+    def redteam_run(self, doc, name, extra=None):
+        source = os.path.join(self.tmp, name + "-input.json")
+        output = os.path.join(self.tmp, name + ".json")
+        write_json(source, doc)
+        args = ["--root", self.repo, "--paths", source, "--out", os.path.join(self.tmp, name + ".md"),
+                "--json", output, "--quiet"] + (extra or [])
+        self.script("redteam.py", args)
+        return load(output)
+
+    def attack_doc(self, commit, snippet='            return "ok";'):
+        return {
+            "schema": "code-audit/attack-paths/v2",
+            "meta": {"target_commit": commit, "reviewer": "tester", "reviewed_at": "2026-12-24T00:00:00+08:00"},
+            "paths": [], "bugs": [{
+                "id": "BUG-01", "type": "异常吞噬", "title": "demo", "file": "src/main/java/demo/AuthService.java",
+                "line": 6, "snippet": snippet, "why": "w", "trigger": "t", "fix": "f",
+                "rule_refs": ["2.8.3"], "confidence": "已证实", "severity": "high",
+            }],
+        }
 
     def test_exact_empty_file_list_does_not_scan_all(self):
         plan = os.path.join(self.tmp, "empty.json")
@@ -246,7 +266,7 @@ class IncrementalAuditTest(unittest.TestCase):
         self.assertIn("src/main/java/demo/BugPatterns.java", plan["scan_files"])
         self.repo = nested_repo
 
-    def test_full_reads_legacy_root_default_inputs(self):
+    def test_full_auto_discovered_attack_input_requires_review(self):
         os.makedirs(self.audit)
         overrides = {
             "R-SEC-2.6.2": {"verdict": "不符合", "severity": "high", "reason": "确认硬编码密钥",
@@ -266,11 +286,262 @@ class IncrementalAuditTest(unittest.TestCase):
         run_dir = os.path.join(self.audit, self.current("latest.json")["run_dir"])
         self.assertTrue(os.path.isfile(os.path.join(run_dir, "overrides.json")))
         self.assertTrue(os.path.isfile(os.path.join(run_dir, "attack_paths.json")))
-        self.assertEqual(len(load(os.path.join(run_dir, "redteam.json"))["bugs"]), 1)
+        rt = load(os.path.join(run_dir, "redteam.json"))
+        self.assertEqual(len(rt["bugs"]), 1)
+        self.assertEqual(rt["bugs"][0]["freshness"], "stale")
+        self.assertEqual(rt["bugs"][0]["_status"], "待复核")
+        self.assertEqual(rt["meta"]["current_bugs"], 0)
+        self.assertEqual(rt["meta"]["review_required_bugs"], 1)
         jd = load(os.path.join(run_dir, "judgment.json"))
         self.assertEqual(jd["meta"]["review_scope"]["reviewed_files"], ["src/main/java/demo/CryptoUtil.java"])
         summary = load(os.path.join(run_dir, "summary_report.json"))
         self.assertTrue(any(item.get("issue_id") for item in summary["items"]))
+        bug_item = next(item for item in summary["items"] if item.get("id") == "BUG-01")
+        self.assertEqual(bug_item["severity"], "pending")
+        self.assertEqual(bug_item["issue_status"], "stale")
+
+    def test_redteam_version_evidence_and_consistency_gates(self):
+        target = self.git("rev-parse", "HEAD")
+        current = self.redteam_run(self.attack_doc(target), "rt-current", ["--target-commit", target])
+        self.assertEqual(current["meta"]["current_bugs"], 1)
+        self.assertEqual(current["bugs"][0]["verification"]["static"], "verified")
+        self.assertEqual(current["bugs"][0]["verification"]["dynamic"], "not_executed")
+
+        reviewed_doc = self.attack_doc(target)
+        reviewed_doc["bugs"][0]["review"] = {"chain_hash": current["bugs"][0]["chain_hash"]}
+        reviewed = self.redteam_run(reviewed_doc, "rt-reviewed-hash", ["--target-commit", target])
+        self.assertEqual(reviewed["meta"]["current_bugs"], 1)
+        tampered_doc = self.attack_doc(target)
+        tampered_doc["bugs"][0]["why"] = "semantic text changed after review"
+        tampered_doc["bugs"][0]["review"] = {"chain_hash": current["bugs"][0]["chain_hash"]}
+        tampered = self.redteam_run(tampered_doc, "rt-tampered-hash", ["--target-commit", target])
+        self.assertEqual(tampered["bugs"][0]["freshness"], "needs_review")
+        self.assertIn("chain_hash", "；".join(tampered["bugs"][0]["_review_reasons"]))
+
+        unbound = self.redteam_run(self.attack_doc(target), "rt-unbound")
+        self.assertEqual(unbound["bugs"][0]["freshness"], "unbound")
+        self.assertEqual(unbound["meta"]["current_bugs"], 0)
+        tree_doc = self.attack_doc(target)
+        tree_doc["meta"].pop("target_commit")
+        tree_doc["meta"]["source_tree_hash"] = "tree-v1"
+        tree_bound = self.redteam_run(tree_doc, "rt-tree-bound", ["--source-tree-hash", "tree-v1"])
+        self.assertEqual(tree_bound["meta"]["current_bugs"], 1)
+        conflicting_tree = self.attack_doc(target)
+        conflicting_tree["meta"]["source_tree_hash"] = "old-tree"
+        conflict = self.redteam_run(conflicting_tree, "rt-conflicting-tree", [
+            "--target-commit", target, "--source-tree-hash", "new-tree"])
+        self.assertEqual(conflict["bugs"][0]["freshness"], "stale")
+
+        stale = self.redteam_run(self.attack_doc("old-commit"), "rt-stale", ["--target-commit", target])
+        self.assertEqual(stale["meta"]["current_bugs"], 0)
+        self.assertEqual(stale["bugs"][0]["freshness"], "stale")
+        self.assertEqual(stale["bugs"][0]["verification"]["static"], "pending")
+
+        changed = self.redteam_run(self.attack_doc(target, 'return "changed";'), "rt-changed",
+                                   ["--target-commit", target])
+        self.assertEqual(changed["bugs"][0]["freshness"], "needs_review")
+        self.assertIn("证据片段已变化", "；".join(changed["bugs"][0]["_review_reasons"]))
+
+        chain_doc = self.attack_doc(target)
+        chain_doc["bugs"] = []
+        chain_doc["paths"] = [{
+            "id": "ATK-CHAIN", "title": "multi evidence", "goal": "g", "prerequisites": [],
+            "steps": [
+                {"action": "first remains", "evidence": {
+                    "file": "src/main/java/demo/AuthService.java", "line": 5,
+                    "snippet": '        if ("88888888".equals(mobile)) {'}},
+                {"action": "second changed", "evidence": {
+                    "file": "src/main/java/demo/AuthService.java", "line": 6,
+                    "snippet": 'return "vulnerable";'}},
+            ],
+            "impact": "i", "difficulty": "低", "impact_level": "高", "confidence": "已证实",
+            "rule_refs": ["2.5.1"], "fix": "f", "verify": "v",
+        }]
+        chain = self.redteam_run(chain_doc, "rt-chain-changed", ["--target-commit", target])
+        self.assertEqual(chain["meta"]["current_paths"], 0)
+        self.assertEqual(chain["paths"][0]["freshness"], "needs_review")
+        self.assertEqual(len(chain["paths"][0]["steps"]), 2)
+
+        relocated_doc = self.attack_doc(target)
+        relocated_doc["bugs"][0]["line"] = 5
+        relocated_doc["bugs"][0]["review"] = {"chain_hash": current["bugs"][0]["chain_hash"]}
+        relocated = self.redteam_run(relocated_doc, "rt-relocated", ["--target-commit", target])
+        self.assertEqual(relocated["meta"]["current_bugs"], 1)
+        self.assertEqual(relocated["bugs"][0]["line"], 6)
+        self.assertTrue(relocated["bugs"][0]["anchor_relocated"])
+
+        auth_path = os.path.join(self.tmp, "auth-coverage.json")
+        self.script("auth_coverage.py", [self.repo, "--json", auth_path, "--quiet"])
+        conflict_doc = self.attack_doc(target)
+        conflict_doc["bugs"] = []
+        conflict_doc["paths"] = [{
+            "id": "ATK-01", "title": "anonymous secure", "goal": "g", "prerequisites": [],
+            "claims": [{"type": "endpoint_auth", "endpoint": "ANY /api/secure", "expected": "anonymous"}],
+            "steps": [{"action": "call", "evidence": {
+                "file": "src/main/java/demo/DemoController.java", "line": 25, "snippet": '        return "ok";'}}],
+            "impact": "i", "difficulty": "低", "impact_level": "高", "confidence": "已证实",
+            "rule_refs": ["2.5.1"], "fix": "f", "verify": "v",
+        }]
+        conflict = self.redteam_run(conflict_doc, "rt-conflict", [
+            "--target-commit", target, "--auth-coverage", auth_path])
+        self.assertEqual(conflict["meta"]["current_paths"], 0)
+        self.assertEqual(conflict["paths"][0]["freshness"], "conflicted")
+        self.assertIn("与匿名前提冲突", "；".join(conflict["paths"][0]["_review_reasons"]))
+
+    def test_incremental_redteam_is_inherited_not_reverified(self):
+        target = self.git("rev-parse", "HEAD")
+        attack = os.path.join(self.tmp, "current-attack.json")
+        write_json(attack, self.attack_doc(target))
+        self.pipeline("full", extra=["--attack-paths", attack])
+        rt = self.current("redteam.json")
+        self.assertEqual(rt["meta"]["current_bugs"], 1)
+        issue = next(i for i in self.current("issues.json")["issues"] if i["kind"] == "代码级 Bug")
+        self.assertEqual(issue["verification"], "verified")
+
+        self.replace_bug("\n}", '\n    public String unrelatedChange(String value) { return value; }\n}')
+        self.commit("unrelated incremental change")
+        self.pipeline()
+        self.assertEqual(self.current("manifest.json")["audit_mode"], "incremental")
+        rt = self.current("redteam.json")
+        self.assertEqual(rt["meta"]["current_bugs"], 0)
+        self.assertEqual(rt["bugs"][0]["freshness"], "inherited")
+        issue = next(i for i in self.current("issues.json")["issues"] if i["kind"] == "代码级 Bug")
+        self.assertEqual(issue["verification"], "pending")
+        self.assertEqual(issue["status"], "open")
+        summary = self.current("summary_report.json")
+        bug_item = next(item for item in summary["items"] if item.get("id") == "BUG-01")
+        self.assertEqual(bug_item["severity"], "pending")
+        self.assertEqual(bug_item["issue_status"], "inherited")
+
+    def test_stale_redteam_does_not_reopen_closed_issue(self):
+        previous = make_issue("代码级 Bug", "BUG-1", "demo", "high")
+        previous["status"] = "fixed"
+        current = make_issue("代码级 Bug", "BUG-1", "demo", "high", verification="pending")
+        current["freshness"] = "stale"
+        current["source_refs"] = [{"artifact": "redteam.json", "source_id": "BUG-1"}]
+        merged = merge_issue_history([current], [previous], "new-commit", mode="full")
+        self.assertEqual(merged[0]["status"], "fixed")
+
+        previous["status"] = "fixed_pending"
+        merged = merge_issue_history([current], [previous], "new-commit", mode="full")
+        self.assertEqual(merged[0]["status"], "fixed_pending")
+
+    def test_dirty_worktree_requires_source_tree_binding(self):
+        target = self.git("rev-parse", "HEAD")
+        attack = os.path.join(self.tmp, "dirty-attack.json")
+        write_json(attack, self.attack_doc(target))
+        with open(self.bug_file(), "a", encoding="utf-8") as fh:
+            fh.write("\n// uncommitted content\n")
+        self.pipeline("full", extra=["--attack-paths", attack])
+        self.assertFalse(self.current("manifest.json")["commit_bound"])
+        rt = self.current("redteam.json")
+        self.assertEqual(rt["meta"]["current_bugs"], 0)
+        self.assertEqual(rt["bugs"][0]["freshness"], "stale")
+        self.assertIn("源码树指纹", "；".join(rt["bugs"][0]["_review_reasons"]))
+
+    def test_bug_confidence_aliases_cannot_bypass_review_gate(self):
+        target = self.git("rev-parse", "HEAD")
+        doc = self.attack_doc(target)
+        doc["meta"].pop("reviewer")
+        doc["meta"].pop("reviewed_at")
+        doc["bugs"][0]["confidence"] = "verified"
+        doc["bugs"][0]["snippet"] = ""
+        result = self.redteam_run(doc, "rt-bug-alias", ["--target-commit", target])
+        self.assertEqual(result["bugs"][0]["confidence"], "已证实")
+        self.assertEqual(result["bugs"][0]["_status"], "待复核")
+        self.assertEqual(result["meta"]["current_bugs"], 0)
+        reasons = "；".join(result["bugs"][0]["_review_reasons"])
+        self.assertIn("snippet", reasons)
+        self.assertIn("复核人", reasons)
+
+        doc["bugs"][0]["confidence"] = "not-a-confidence"
+        invalid = self.redteam_run(doc, "rt-bug-invalid-confidence", ["--target-commit", target])
+        self.assertEqual(len(invalid["bugs"]), 0)
+        self.assertEqual(len(invalid["rejected_bugs"]), 1)
+
+    def test_recheck_missing_hash_preserves_fixed_pending(self):
+        issue = make_issue("代码级 Bug", "BUG-legacy", "legacy", "high", verification="pending")
+        issue["status"] = "fixed_pending"
+        issue["source_refs"] = [{"artifact": "redteam.json", "source_id": "BUG-legacy"}]
+        issue["evidence"] = {"file": "src/main/java/demo/AuthService.java", "line": 6, "raw_line_hash": ""}
+        changes = {"target_commit": "new-commit", "files": [{
+            "path": "src/main/java/demo/AuthService.java", "status": "M", "old_path": "",
+        }]}
+        rows = recheck_previous_issues(self.repo, [issue], changes, {"renames": {}})
+        self.assertEqual(rows[0]["status"], "fixed_pending")
+        self.assertEqual(rows[0]["verification"], "pending")
+        self.assertEqual(rows[0]["freshness"], "stale")
+
+    def test_closed_stale_item_cannot_revive_through_metadata_drift(self):
+        out = os.path.join(self.tmp, "closed-redteam-consistency")
+        os.makedirs(out)
+        rt = {"meta": {"generated_at": "one"}, "paths": [], "bugs": [{
+            "id": "BUG-1", "type": "异常吞噬", "title": "old bug", "file": "src/main/java/demo/AuthService.java",
+            "line": 6, "why": "old", "fix": "f", "confidence": "已证实", "severity": "high",
+            "freshness": "stale", "_status": "待复核", "_review_reasons": ["old input"],
+        }]}
+        write_json(os.path.join(out, "redteam.json"), rt)
+        issues = collect_current_issues(out, self.repo, "abc")
+        issues[0]["status"] = "fixed"
+        write_issues(out, issues, "abc")
+        items, _, _ = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        self.assertEqual(attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json")), [])
+        self.assertNotIn("BUG-1", "\n".join(pipeline_module.sec_redteam(out)))
+
+        rt["meta"]["generated_at"] = "two"  # 仅元数据漂移，旧 Bug 内容不变。
+        write_json(os.path.join(out, "redteam.json"), rt)
+        items, _, _ = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        self.assertEqual(attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json")), [])
+        self.assertNotIn("BUG-1", "\n".join(pipeline_module.sec_redteam(out)))
+        write_json(os.path.join(out, "judgment.json"), {"matrix": [], "verdict_counts": {}})
+        self.assertNotIn("BUG-1", "\n".join(pipeline_module.sec_actions(out)))
+
+        issues[0]["status"] = "fixed_pending"
+        write_issues(out, issues, "abc")
+        items, _, _ = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        items = attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json"))
+        bug = next(item for item in items if item.get("id") == "BUG-1")
+        self.assertEqual(bug["issue_status"], "fixed_pending")
+        self.assertIn("fixed_pending", "\n".join(pipeline_module.sec_redteam(out)))
+
+        issues[0]["status"] = "fixed"
+        rt["bugs"][0]["freshness"] = "current"
+        rt["bugs"][0]["_status"] = "采信"
+        write_json(os.path.join(out, "redteam.json"), rt)
+        write_issues(out, issues, "abc")
+        self.assertNotIn("BUG-1", "\n".join(pipeline_module.sec_redteam(out)))
+        rt["meta"]["generated_at"] = "three"
+        write_json(os.path.join(out, "redteam.json"), rt)
+        self.assertIn("BUG-1", "\n".join(pipeline_module.sec_redteam(out)))
+        items, _, _ = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        items = attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json"))
+        bug = next(item for item in items if item.get("id") == "BUG-1")
+        self.assertEqual(bug["issue_status"], "current")
+
+    def test_snippet_hash_preserves_literal_and_python_whitespace(self):
+        java_rel = "src/main/java/demo/Whitespace.java"
+        python_rel = "whitespace_demo.py"
+        with open(os.path.join(self.repo, java_rel), "w", encoding="utf-8") as fh:
+            fh.write('class Whitespace {\n    String value = "a  b";\n}\n')
+        with open(os.path.join(self.repo, python_rel), "w", encoding="utf-8") as fh:
+            fh.write('def f():\n    return "x"\n')
+        target = self.commit("whitespace evidence")
+
+        java_doc = self.attack_doc(target)
+        java_doc["bugs"][0].update({"file": java_rel, "line": 2, "snippet": '    String value = "a b";'})
+        changed = self.redteam_run(java_doc, "rt-literal-changed", ["--target-commit", target])
+        self.assertEqual(changed["bugs"][0]["freshness"], "needs_review")
+        java_doc["bugs"][0]["snippet"] = '    String value = "a  b";'
+        exact = self.redteam_run(java_doc, "rt-literal-exact", ["--target-commit", target])
+        self.assertEqual(exact["meta"]["current_bugs"], 1)
+
+        python_doc = self.attack_doc(target)
+        python_doc["bugs"][0].update({"file": python_rel, "line": 2, "snippet": 'return "x"'})
+        changed = self.redteam_run(python_doc, "rt-python-indent", ["--target-commit", target])
+        self.assertEqual(changed["bugs"][0]["freshness"], "needs_review")
+        python_doc["bugs"][0]["snippet"] = '    return "x"'
+        exact = self.redteam_run(python_doc, "rt-python-exact", ["--target-commit", target])
+        self.assertEqual(exact["meta"]["current_bugs"], 1)
 
     def test_supply_chain_matching_and_redteam_list_evidence(self):
         out = os.path.join(self.tmp, "matching")
@@ -293,12 +564,72 @@ class IncrementalAuditTest(unittest.TestCase):
 
         write_json(os.path.join(out, "redteam.json"), {"paths": [{
             "id": "ATK-1", "title": "list evidence", "confidence": "已证实", "impact_level": "高",
-            "steps": [{"evidence": [{"file": "src/main/java/demo/AuthService.java", "line": 6}]}],
+            "steps": [{"evidence": [{"file": "src/main/java/demo/AuthService.java", "line": 6},
+                                     {"file": "src/main/java/demo/AuthService.java", "line": 5}]}],
         }], "bugs": []})
         issue = next(i for i in collect_current_issues(out, self.repo, "abc") if i["kind"] == "攻击链")
         self.assertEqual(issue["evidence"]["file"], "src/main/java/demo/AuthService.java")
         self.assertEqual(issue["evidence"]["line"], 6)
         self.assertTrue(issue["evidence"]["raw_line_hash"])
+        self.assertEqual(len(issue["evidence_chain"]), 2)
+
+    def test_summary_closed_filter_requires_current_judgment_provenance(self):
+        out = os.path.join(self.tmp, "closed-summary")
+        os.makedirs(out)
+        write_json(os.path.join(out, "judgment.json"), {
+            "meta": {"rules_version": "1.0.0"},
+            "conclusion": {"verdict": "不通过"},
+            "matrix": [{
+                "rule_id": "R-SEC-2.6.2", "clause": "2.6.2", "title": "密钥与凭据", "verdict": "不符合",
+                "severity_final": "high", "severity_base": "high", "waivable": False, "reason": "已确认",
+                "level": "L1", "automation": "AUTO", "source_ref": [],
+            }],
+        })
+        issues = collect_current_issues(out, self.repo, "abc")
+        self.assertEqual(len(issues), 1)
+        issues[0]["status"] = "fixed"
+        write_json(os.path.join(out, "issues.json"), {"issues": issues})
+        items, sources, missing = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        items = attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json"))
+        # 旧关闭台账不能覆盖人工刚更新的活跃判定。
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["issue_status"], "current")
+        # 只有 issues 明确记录对应当前 judgment 的 hash 时，才过滤同步关闭项。
+        write_issues(out, issues, "abc")
+        items, sources, missing = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        items = attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json"))
+        self.assertEqual(items, [])
+        self.assertIn("license_check.json", missing)
+        self.assertIn("endpoint_disposition.json", missing)
+        sources.append("问题生命周期台账 %d 条" % len(issues))
+        self.assertTrue(any("问题生命周期台账" in source for source in sources))
+
+    def test_summary_closed_filter_checks_each_source_provenance(self):
+        out = os.path.join(self.tmp, "source-provenance")
+        os.makedirs(out)
+        write_json(os.path.join(out, "judgment.json"), {"meta": {"rules_version": "1"}, "matrix": []})
+        vulns = {"components": [{
+            "name": "demo", "version": "1.0.0", "purl": "pkg:pypi/demo@1.0.0",
+            "vulns": [{"id": "GHSA-demo", "cve": [], "summary": "active vulnerability", "severity": "HIGH"}],
+        }]}
+        write_json(os.path.join(out, "vulns.json"), vulns)
+        issues = collect_current_issues(out, self.repo, "abc")
+        self.assertEqual(len(issues), 1)
+        issues[0]["status"] = "fixed"
+        write_issues(out, issues, "abc")
+        # judgment 未变，但漏洞来源独立更新：不能用 judgment hash 隐藏新漏洞。
+        vulns["components"][0]["vulns"][0]["summary"] = "newly refreshed vulnerability"
+        write_json(os.path.join(out, "vulns.json"), vulns)
+        items, _, _ = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        items = attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json"))
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["issue_status"], "current")
+        # 回到台账对应的同一来源内容时，才允许过滤已关闭项。
+        vulns["components"][0]["vulns"][0]["summary"] = "active vulnerability"
+        write_json(os.path.join(out, "vulns.json"), vulns)
+        items, _, _ = collect_summary(out, os.path.join(SKILL, "rules", "rules.json"))
+        items = attach_issue_identity(items, out, os.path.join(SKILL, "rules", "rules.json"))
+        self.assertEqual(items, [])
 
     def test_dirty_bytes_cannot_bind_even_after_worktree_restore(self):
         rel = "src/main/java/demo/BugPatterns.java"
@@ -348,6 +679,7 @@ class IncrementalAuditTest(unittest.TestCase):
         manifest = self.current("manifest.json")
         self.assertEqual(manifest["audit_mode"], "full")
         self.assertTrue(manifest["commit_bound"])
+        self.assertIn("manifest.json", manifest["artifacts"])
         self.assertTrue(os.path.isfile(os.path.join(self.audit, "issues.json")))
         self.assertTrue(os.path.isdir(os.path.join(self.audit, "runs")))
         first_commit = self.git("rev-parse", "HEAD")
@@ -399,6 +731,12 @@ class IncrementalAuditTest(unittest.TestCase):
         self.pipeline(extra=["--issue-reviews", review])
         fixed = [i for i in self.current("issues.json")["issues"] if i["issue_id"] == issue_id][0]
         self.assertEqual(fixed["status"], "fixed")
+        empty_delta = self.current("delta_findings.json")
+        self.assertEqual(empty_delta["meta"]["files_scanned"], 0)
+        self.assertEqual(empty_delta["meta"]["file_hashes"], {})
+        self.assertIn("rules_version", empty_delta["meta"])
+        pipeline = self.current("pipeline.json")
+        self.assertLessEqual(pipeline["meta"]["started_at"], pipeline["meta"]["finished_at"])
 
         self.replace_bug("\n}", "\n" + credential + "}")
         self.commit("reintroduce credential")

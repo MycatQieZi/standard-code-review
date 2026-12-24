@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="description" content="fsp-parent 同一项目两次代码安全审计的前后对照：2026-12-18 xc-bugfix 与 2026-12-23 domestication_v1.0.2。">
+<title>标准代码审查 Skill · 同一项目两次审计对照（fsp-parent）</title>
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--surface-soft:#f8fafc;--ink:#142338;--muted:#52657b;--faint:#718297;--line:#dbe4ee;--line-strong:#c4d2e1;--nav:#0c1b2d;--nav-soft:#132840;--nav-text:#e8f1fb;--nav-muted:#9eb2c8;--accent:#087f6b;--accent-soft:#e4f5f0;--blue:#2767c7;--blue-soft:#eaf1fd;--amber:#956000;--amber-soft:#fff4d9;--red:#b23a4c;--red-soft:#fff0f2;--violet:#6c4cc2;--violet-soft:#f1edfc;--shadow:0 12px 35px rgba(21,42,66,.07);--sidebar-w:304px;--toolbar-h:64px;--radius:12px}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:88px}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}button,input,select{font:inherit}button{cursor:pointer}button,a,input,select,summary{outline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #1c8ffb}code,pre,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}code{padding:.12em .38em;border:1px solid #d5e2f1;border-radius:5px;background:#f0f5fb;color:#234d7c;font-size:.88em;word-break:break-word}img,svg{max-width:100%}.skip-link{position:fixed;z-index:999;top:8px;left:8px;padding:10px 16px;background:#fff;color:#111;border:2px solid #111;border-radius:6px;transform:translateY(-150%)}.skip-link:focus{transform:none}
+.sidebar{position:fixed;z-index:80;inset:0 auto 0 0;width:var(--sidebar-w);display:flex;flex-direction:column;background:var(--nav);color:var(--nav-text);border-right:1px solid #20364e}.sidebar-brand{display:flex;gap:12px;align-items:center;padding:25px 24px 21px;border-bottom:1px solid rgba(255,255,255,.1)}.brand-mark{flex:0 0 auto;width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:#1d5c56;border:1px solid #3b897f;color:#baf7eb;font:700 14px/1 Consolas,monospace}.brand-name{font-size:16px;font-weight:750;line-height:1.35}.brand-sub{display:block;margin-top:3px;color:var(--nav-muted);font-size:11px;font-weight:400;letter-spacing:.06em}.sidebar-scroll{flex:1;overflow:auto;padding:18px 15px 28px;scrollbar-width:thin;scrollbar-color:#36516c transparent}.sidebar-close{display:none}.nav-list,.nav-sub,.phase-list{list-style:none;margin:0;padding:0}.nav-list>li{margin:0 0 8px}.nav-primary{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;min-height:46px;padding:10px 12px;border:1px solid transparent;border-radius:8px;font-size:15px;font-weight:700}.nav-primary:hover,.nav-primary.active{background:var(--nav-soft);border-color:#2a435d}.nav-primary.active{box-shadow:inset 3px 0 #53d7bd}.nav-no{color:#75a1c5;font:700 11px/1 Consolas,monospace}.nav-count{min-width:24px;padding:1px 6px;border-radius:10px;background:#1a344e;color:#a9c2da;text-align:center;font-size:10px;font-weight:600}.nav-sub{position:relative;margin:2px 0 12px 26px;padding-left:16px;border-left:1px solid #304960}.nav-sub>li{margin:2px 0}.nav-secondary{display:flex;justify-content:space-between;gap:8px;min-height:36px;padding:7px 9px;border-radius:6px;color:var(--nav-muted);font-size:13px}.nav-secondary:hover,.nav-secondary.active{color:#fff;background:#173550}.nav-secondary.active{box-shadow:inset 2px 0 #53d7bd}.nav-sub details{margin:2px 0}.nav-sub summary{min-height:36px;padding:7px 9px;color:#b8c9da;font-size:13px;font-weight:650;cursor:pointer;border-radius:6px;list-style:none}.nav-sub summary:hover{background:#173550;color:#fff}.nav-sub summary::-webkit-details-marker{display:none}.nav-sub summary::after{content:"＋";float:right;color:#7794b1}.nav-sub details[open]>summary::after{content:"−"}.phase-list{margin:3px 0 7px 11px;padding-left:12px;border-left:1px dashed #36516c}.phase-list a{display:grid;grid-template-columns:25px 1fr;gap:6px;padding:5px 7px;color:#91a9c1;font-size:12px;line-height:1.45;border-radius:5px}.phase-list a:hover,.phase-list a.active{color:#fff;background:#173550}.phase-list .step-no{color:#62cbb8;font:11px/1.7 Consolas,monospace}.sidebar-footer{padding:15px 20px;border-top:1px solid rgba(255,255,255,.1)}.sidebar-note{color:#819ab3;font-size:11px;line-height:1.6;margin:9px 0 0}
+.main-shell{min-height:100vh;margin-left:var(--sidebar-w)}.toolbar{position:sticky;z-index:50;top:0;height:var(--toolbar-h);display:flex;align-items:center;gap:16px;padding:0 38px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.94);backdrop-filter:blur(16px)}.toolbar-breadcrumb{flex:1;min-width:0;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.toolbar-breadcrumb strong{color:var(--ink)}.toolbar-actions{display:flex;gap:8px}.menu-button{display:none}.sidebar .sidebar-close{display:none}.toolbar .menu-button{display:none}.content-section h1:focus,.content-section h2:focus,.content-section h3:focus{outline:none}.btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--ink);font-size:13px;font-weight:650}.btn:hover{border-color:var(--accent);color:var(--accent);background:#f5fbfa}.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn-primary:hover{background:#066b5a;color:#fff}.btn-small{min-height:34px;padding:5px 10px;font-size:12px}.btn-dark{border-color:#3a526c;background:#152d45;color:#e9f3fc}.btn-dark:hover{background:#1c3b58;color:#fff}.content{width:min(1200px,100%);margin:0 auto;padding:38px 42px 80px}.content-section{scroll-margin-top:84px;margin:0 0 70px}.section-heading{display:grid;grid-template-columns:58px 1fr;gap:18px;align-items:start;margin-bottom:25px;padding-bottom:20px;border-bottom:2px solid var(--line-strong)}.section-number{padding-top:8px;color:var(--accent);font:750 14px/1 Consolas,monospace;letter-spacing:.08em}.section-heading h1,.section-heading h2{margin:0 0 9px;font-size:32px;line-height:1.3;letter-spacing:-.02em}.section-heading p{max-width:900px;margin:0;color:var(--muted);font-size:15px}.section-kicker{display:block;margin-bottom:8px;color:var(--blue);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.subheading{margin:34px 0 16px;font-size:21px;line-height:1.4}.subheading-with-action{display:flex;align-items:center;justify-content:space-between;gap:16px}.lead{max-width:900px;color:var(--muted)}.muted{color:var(--muted)}.small{font-size:12px}.text-link{color:var(--blue);text-decoration:underline;text-underline-offset:3px}.text-link:hover{color:#164c9d}.callout{margin:18px 0;padding:16px 19px;border:1px solid #b9ded5;border-left:4px solid var(--accent);border-radius:8px;background:#eff9f6;color:#244f47;font-size:14px}.callout.warning{border-color:#ead29b;border-left-color:#bd7a00;background:#fff8e8;color:#694d17}.callout.danger{border-color:#ecc2ca;border-left-color:var(--red);background:#fff5f6;color:#753341}.callout.neutral{border-color:var(--line);border-left-color:var(--blue);background:#f2f6fc;color:#354f70}.tag-row{display:flex;flex-wrap:wrap;gap:7px}.tag{display:inline-flex;align-items:center;min-height:25px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font-size:11px;line-height:1.35}.tag-law{border-color:#e7b9c1;background:var(--red-soft);color:#9f3042}.tag-national{border-color:#b8cdef;background:var(--blue-soft);color:#285da8}.tag-financial{border-color:#c7b6ed;background:var(--violet-soft);color:#6041aa}.tag-international{border-color:#b9d7df;background:#edf8fa;color:#23677a}.tag-other{border-color:#e2cf9f;background:var(--amber-soft);color:#805400}.tag-red{border-color:#e7b9c1;background:var(--red-soft);color:#9f3042}.tag-green{border-color:#b9ded5;background:var(--accent-soft);color:#126454}
+.hero{padding:34px;border:1px solid #cddce9;border-radius:14px;background:linear-gradient(130deg,#fff 30%,#edf7f5);box-shadow:var(--shadow)}.hero h1{max-width:900px;margin:0 0 16px;font-size:40px;line-height:1.25;letter-spacing:-.03em}.hero p{max-width:920px;color:var(--muted);font-size:17px}.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:23px}.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:24px}.stat{padding:17px 14px;border:1px solid var(--line);border-radius:9px;background:#fff}.stat strong{display:block;color:var(--ink);font-size:27px;line-height:1.2}.stat span{display:block;margin-top:6px;color:var(--muted);font-size:11px}.evidence-chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}.chain-node{padding:8px 11px;border:1px solid #b8d9d1;border-radius:7px;background:#fff;color:#185f51;font-size:12px;font-weight:650}.chain-arrow{color:#6d9d92}.phase-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phase-card{padding:19px;border:1px solid var(--line);border-left:4px solid var(--phase);border-radius:9px;background:#fff}.phase-card:hover{box-shadow:var(--shadow);border-color:var(--line-strong);border-left-color:var(--phase)}.phase-card-head{display:flex;justify-content:space-between;gap:10px}.phase-card h3{margin:0;font-size:16px}.phase-card p{margin:8px 0 12px;color:var(--muted);font-size:13px}.phase-range{color:var(--phase);font:700 11px/1.5 Consolas,monospace}.rule-link{display:inline-flex;margin:3px 4px 3px 0;padding:3px 7px;border:1px solid #c8d8eb;border-radius:5px;background:#f5f8fc;color:#285b96;font:11px/1.5 Consolas,monospace}.rule-link:hover{border-color:#4c83c1;background:#eaf2fc}
+.filter-panel{margin:18px 0;padding:17px;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 4px 18px rgba(21,42,66,.04)}.filter-row{display:flex;flex-wrap:wrap;gap:9px;align-items:end}.field{display:flex;flex-direction:column;gap:5px;min-width:150px}.field.grow{flex:1;min-width:230px}.field label,.field-label{color:var(--muted);font-size:11px;font-weight:700}.field input,.field select{width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--line-strong);border-radius:7px;background:#fff;color:var(--ink);font-size:13px}.check-field{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 5px;color:var(--muted);font-size:13px}.check-field input{width:17px;height:17px}.filter-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.filter-buttons{display:flex;flex-wrap:wrap;gap:7px}.filter-chip{min-height:35px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--muted);font-size:12px}.filter-chip:hover,.filter-chip.active{border-color:var(--accent);background:var(--accent-soft);color:#126454;font-weight:700}.empty-state{display:none;padding:28px;border:1px dashed var(--line-strong);border-radius:9px;color:var(--muted);text-align:center;background:#fff}.empty-state.visible{display:block}
+.doc-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.doc-card{scroll-margin-top:82px;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}.doc-card[open]{box-shadow:var(--shadow);border-color:#b8c9da}.doc-card summary{position:relative;min-height:188px;padding:18px 45px 18px 18px;cursor:pointer;list-style:none}.doc-card summary::-webkit-details-marker{display:none}.doc-card summary::after,.rule-item summary::after,.step-item summary::after{content:"＋";position:absolute;color:var(--faint);font-size:18px;font-weight:400}.doc-card summary::after{top:18px;right:17px}.doc-card[open]>summary::after{content:"−"}.doc-title{display:block;margin:12px 0 7px;font-size:16px;font-weight:750;line-height:1.5}.doc-code{display:block;color:var(--blue);font:650 12px/1.55 Consolas,monospace}.doc-issuer{display:block;margin-top:10px;color:var(--muted);font-size:12px;line-height:1.55}.doc-direct{display:inline-block;margin-top:10px;color:var(--faint);font-size:11px}.doc-body{padding:0 18px 18px;border-top:1px solid var(--line)}.meta-list{display:grid;grid-template-columns:95px 1fr;gap:8px 12px;margin:16px 0;font-size:12px}.meta-list dt{color:var(--faint);font-weight:650}.meta-list dd{margin:0;color:var(--ink);overflow-wrap:anywhere}.doc-note{color:var(--muted);font-size:12px}.official-link{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:8px 11px;border:1px solid #b9cde7;border-radius:7px;background:#f3f7fd;color:#245c9f;font-size:12px;font-weight:700}.official-link:hover{border-color:#4a80ba;background:#e7f0fb}.raw-refs{margin-top:14px;padding:12px;border-radius:7px;background:var(--surface-soft);color:var(--muted);font-size:11px}.raw-refs li{margin:4px 0}.doc-card.filtered-out,.rule-item.filtered-out,.step-item.filtered-out,.phase-block.filtered-out{display:none}
+.rule-list{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}.rule-item{scroll-margin-top:82px;border-bottom:1px solid var(--line)}.rule-item:last-child{border-bottom:0}.rule-item summary{position:relative;display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:14px;align-items:center;min-height:74px;padding:15px 52px 15px 18px;cursor:pointer;list-style:none}.rule-item summary::-webkit-details-marker{display:none}.rule-item summary::after{top:24px;right:19px}.rule-item[open]>summary{background:#f4f8fc}.rule-item[open]>summary::after{content:"−"}.rule-clause{color:var(--blue);font:750 13px/1.4 Consolas,monospace}.rule-title{font-size:14px;font-weight:650;line-height:1.55}.rule-tags{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.rule-body{padding:20px;border-top:1px solid var(--line);background:#fbfcfe}.rule-requirement{margin:0 0 17px;padding:15px 17px;border-left:3px solid var(--blue);background:#fff;font-size:14px}.rule-columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}.rule-body h4{margin:0 0 9px;font-size:13px}.source-ref-list{list-style:none;margin:0;padding:0}.source-ref-list li{margin:6px 0}.source-ref{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#38536f;font-size:12px}.source-ref:hover{border-color:#8eadd0;color:#1c4f86}.source-type{flex:0 0 auto;min-width:31px;padding:1px 4px;border-radius:4px;background:#eaf1f9;color:#486985;text-align:center;font-size:10px;font-weight:700}.evidence-list{margin:0;padding-left:18px;color:var(--muted);font-size:12px}.judgment-table,.data-table{width:100%;border-collapse:collapse;background:#fff;font-size:12px}.judgment-table th,.judgment-table td,.data-table th,.data-table td{padding:10px 11px;border:1px solid var(--line);text-align:left;vertical-align:top}.judgment-table th,.data-table th{background:#f0f4f8;color:#3d5269;font-weight:700}.rule-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.rule-foot .tag{background:#fff}
+.phase-block{scroll-margin-top:82px;margin:25px 0 34px}.phase-header{display:grid;grid-template-columns:70px 1fr auto;gap:16px;align-items:center;padding:17px 19px;border:1px solid var(--line);border-left:4px solid var(--phase);border-radius:9px 9px 0 0;background:#fff}.phase-header h3{margin:0;font-size:19px}.phase-header p{margin:4px 0 0;color:var(--muted);font-size:12px}.phase-big-range{color:var(--phase);font:750 13px/1 Consolas,monospace}.step-list{border:1px solid var(--line);border-top:0;border-radius:0 0 9px 9px;background:#fff;overflow:hidden}.step-item{scroll-margin-top:82px;border-bottom:1px solid var(--line)}.step-item:last-child{border-bottom:0}.step-item summary{position:relative;display:grid;grid-template-columns:50px minmax(0,1fr) minmax(190px,auto);gap:14px;align-items:center;min-height:78px;padding:15px 50px 15px 17px;cursor:pointer;list-style:none}.step-item summary::-webkit-details-marker{display:none}.step-item summary::after{top:26px;right:18px}.step-item[open]>summary{background:#f4f8f9}.step-item[open]>summary::after{content:"−"}.step-number{color:var(--phase);font:750 15px/1 Consolas,monospace}.step-title{font-size:15px;font-weight:700}.step-lead{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:400;line-height:1.5}.step-script{color:#526c87;font:11px/1.5 Consolas,monospace;overflow-wrap:anywhere}.step-execution{display:block;margin-top:5px;color:var(--faint);font:11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.step-body{padding:22px;border-top:1px solid var(--line);background:#fbfcfd}.step-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.step-body h4{margin:0 0 9px;font-size:13px}.clean-list{margin:0;padding:0;list-style:none}.clean-list li{position:relative;margin:7px 0;padding-left:15px;color:var(--muted);font-size:13px}.clean-list li::before{content:"";position:absolute;left:0;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--accent)}.io-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.io-box{padding:13px 15px;border:1px solid var(--line);border-radius:7px;background:#fff}.io-box strong{display:block;margin-bottom:5px;color:var(--faint);font-size:10px;letter-spacing:.1em}.io-box p{margin:0;color:var(--muted);font-size:12px}.goal-box{margin-top:12px;padding:13px 15px;border-left:3px solid var(--accent);background:#eef8f5;color:#24574d;font-size:13px}.boundary-box{margin-top:10px;padding:12px 15px;border-left:3px solid #bf7b00;background:#fff7e7;color:#6a4e1b;font-size:12px}.step-source{margin-top:13px;color:var(--faint);font-size:10px}.related-rules{margin-top:13px;padding-top:12px;border-top:1px solid var(--line)}.related-rules strong{margin-right:7px;color:var(--muted);font-size:11px}
+.decision-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.decision-card{padding:18px;border:1px solid var(--line);border-top:4px solid var(--decision);border-radius:8px;background:#fff}.decision-card h3{margin:0 0 9px;color:var(--decision);font-size:18px}.decision-card p{margin:0;color:var(--muted);font-size:12px}.three-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.info-box{padding:18px;border:1px solid var(--line);border-radius:9px;background:#fff}.info-box h3{margin:0 0 9px;font-size:15px}.info-box p{margin:0;color:var(--muted);font-size:12px}.info-box ul{margin-bottom:0}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:9px;background:#fff}.table-wrap table{border:0}.table-wrap th:first-child,.table-wrap td:first-child{border-left:0}.table-wrap th:last-child,.table-wrap td:last-child{border-right:0}.artifact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.artifact{padding:20px;border:1px solid var(--line);border-radius:9px;background:#fff}.artifact .file-type{color:var(--accent);font:700 11px/1 Consolas,monospace}.artifact h3{margin:13px 0 9px;font-size:16px}.artifact p{color:var(--muted);font-size:12px}.command{position:relative;margin:15px 0;padding:20px;overflow:auto;border-radius:8px;background:#0d1e30;color:#d8e8f7;font-size:12px;line-height:1.8;white-space:pre-wrap;word-break:break-word}.implementation-list{border:1px solid var(--line);border-radius:9px;background:#fff}.implementation-list details{border-bottom:1px solid var(--line)}.implementation-list details:last-child{border-bottom:0}.implementation-list summary{padding:16px 18px;cursor:pointer;font-size:14px;font-weight:650}.implementation-list details p{margin:0;padding:0 18px 17px;color:var(--muted);font-size:13px}.page-footer{padding:24px 0 0;border-top:1px solid var(--line);color:var(--faint);font-size:11px}.back-top{position:fixed;z-index:45;right:24px;bottom:22px;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:50%;background:#fff;color:var(--blue);box-shadow:var(--shadow)}.backdrop{display:none}
+@media(max-width:1200px){.stats{grid-template-columns:repeat(3,1fr)}.decision-grid{grid-template-columns:repeat(2,1fr)}.doc-list{grid-template-columns:1fr}.step-item summary{grid-template-columns:45px minmax(0,1fr)}.step-script-cell{grid-column:2}.content{padding-left:30px;padding-right:30px}}
+@media(max-width:1023px){.sidebar{transform:translateX(-102%);transition:transform .2s;visibility:hidden}.sidebar.open{transform:none;visibility:visible}.sidebar .sidebar-close{display:inline-flex;margin-left:auto}.sidebar-scroll{flex:1}.main-shell{margin-left:0}.toolbar .menu-button{display:inline-flex}.toolbar{padding:0 20px}.backdrop.open{position:fixed;z-index:70;inset:0;display:block;background:rgba(4,15,27,.55)}.content{padding:30px 24px 70px}.phase-overview{grid-template-columns:1fr}.hero h1{font-size:34px}}
+@media(max-width:680px){body{font-size:16px}.toolbar{height:auto;min-height:60px;padding:9px 13px}.toolbar-breadcrumb{display:none}.toolbar-actions{margin-left:auto}.toolbar-actions .hide-mobile{display:none}.content{padding:25px 15px 60px}.content-section{margin-bottom:52px}.section-heading{grid-template-columns:1fr;gap:5px}.section-heading h1,.section-heading h2{font-size:27px}.section-number{padding-top:0}.hero{padding:23px 18px}.hero h1{font-size:29px}.hero p{font-size:16px}.stats{grid-template-columns:repeat(2,1fr)}.phase-card{padding:16px}.filter-row{display:grid;grid-template-columns:1fr}.field,.field.grow{min-width:0}.filter-meta{align-items:flex-start;flex-direction:column}.doc-card summary{min-height:0}.rule-item summary{grid-template-columns:78px 1fr;padding-right:43px}.rule-tags{grid-column:2;justify-content:flex-start}.rule-columns,.step-grid,.io-grid,.three-grid,.artifact-grid,.decision-grid{grid-template-columns:1fr}.rule-body,.step-body{padding:16px}.phase-header{grid-template-columns:55px 1fr;padding:14px}.phase-header>.tag{grid-column:2;justify-self:start}.step-item summary{grid-template-columns:38px 1fr;gap:8px;padding-left:13px}.step-script-cell{grid-column:2}.meta-list{grid-template-columns:82px 1fr}.back-top{right:15px;bottom:15px}.btn,.filter-chip{min-height:44px}.nav-secondary,.nav-sub summary{min-height:44px}.phase-list a{min-height:38px;align-items:center}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{@page{size:A4;margin:15mm}body{background:#fff;color:#111;font-size:10pt}.sidebar,.toolbar,.filter-panel,.back-top,.hero-actions,.backdrop{display:none!important}.main-shell{margin:0}.content{width:100%;padding:0}.content-section{margin-bottom:28px;break-inside:auto}.hero{box-shadow:none;background:#fff}.stats{grid-template-columns:repeat(3,1fr)}.doc-list,.phase-overview{grid-template-columns:1fr}.doc-card,.rule-item,.step-item,.phase-block,.info-box,.artifact{break-inside:avoid}.doc-card[open],.hero{box-shadow:none}.rule-body,.step-body,.doc-body{display:block!important}.source-ref,.rule-link,.official-link{color:#111}.official-link::after{content:" (" attr(href) ")";font-size:8pt;word-break:break-all}.page-footer{margin-top:25px}a{text-decoration:none}.content-section h1,.content-section h2{break-after:avoid}.callout{background:#fff}.command{white-space:pre-wrap;background:#f3f3f3;color:#111}}
+</style>
+<style>
+/* ===== Before / After comparison page — page-specific styles ===== */
+:root{--before:#6f8298;--before-soft:#eef3f8;--after:#087f6b;--after-soft:#e6f6f1;--after-line:#b9ded5}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+body{word-break:normal}
+.lead-note{max-width:920px;color:var(--muted);font-size:13px}
+.table-note{margin:10px 0 0;color:var(--faint);font-size:12px;line-height:1.65}
+.small{font-size:12px}
+.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+
+/* KPI cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.kpi{padding:16px 16px 15px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.kpi-label{display:block;color:var(--muted);font-size:12px;font-weight:650;line-height:1.45}
+.kpi-values{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi-values .from{color:var(--before);font-size:23px;font-weight:750;line-height:1.15}
+.kpi-values .arrow{color:var(--faint);font-size:15px;font-weight:700}
+.kpi-values .to{color:var(--ink);font-size:27px;font-weight:800;line-height:1.1}
+.kpi-note{display:block;margin-top:4px;color:var(--faint);font-size:11px;line-height:1.5}
+
+/* Audit pair cards */
+.audit-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.audit-card{padding:20px 22px;border:1px solid var(--line);border-top:4px solid var(--before);border-radius:12px;background:#fff;box-shadow:0 4px 18px rgba(21,42,66,.04)}
+.audit-card.after{border-top-color:var(--after)}
+.audit-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.audit-label{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:var(--before-soft);color:#405871;font-size:11px;font-weight:800;letter-spacing:.04em}
+.audit-card.after .audit-label{background:var(--after-soft);color:#13614f}
+.audit-branch{margin:10px 0 0;color:var(--muted);font-size:13px}
+.audit-branch strong{color:var(--ink);font-size:15px}
+.audit-branch span{color:var(--faint);font-size:11px}
+.audit-facts{list-style:none;margin:13px 0 0;padding:0}
+.audit-facts li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:start;padding:7px 0;border-top:1px dashed var(--line);font-size:12px;line-height:1.55}
+.audit-facts li:first-child{border-top:0}
+.audit-facts span{color:var(--faint)}
+.audit-facts strong{font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+.audit-facts strong.bad{color:#9f3042}
+.audit-facts strong.good{color:#126454}
+
+/* Verdict distribution bars */
+.ba-bars{display:grid;gap:11px;margin-top:16px}
+.ba-bar-row{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:14px;align-items:center}
+.ba-bar-name strong{display:block;font-size:13px;line-height:1.45}
+.ba-bar-name span{display:block;color:var(--faint);font-size:11px;line-height:1.4}
+.ba-tracks{display:grid;gap:5px}
+.ba-track{display:grid;grid-template-columns:30px minmax(0,1fr) 28px;gap:7px;align-items:center;font-size:11px;color:var(--muted)}
+.ba-track .bar{height:10px;border-radius:999px;background:#edf2f8;overflow:hidden}
+.ba-track .bar i{display:block;height:100%;border-radius:999px}
+.ba-track.before .bar i{background:#8296ad}
+.ba-track.after .bar i{background:var(--accent)}
+.ba-track b{font:700 11px/1 Consolas,monospace;text-align:right;color:var(--ink)}
+.ba-scale-note{display:flex;justify-content:space-between;gap:10px;margin-top:2px;color:var(--faint);font-size:11px}
+
+/* Tables */
+.cmp-table{font-size:12px}
+.cmp-table th{white-space:nowrap}
+.cmp-table td{line-height:1.6}
+.cmp-table td.nowrap{white-space:nowrap}
+.detector-table td:first-child{min-width:160px;white-space:nowrap}
+.detector-table td:first-child code{white-space:nowrap}
+.detector-table .small{display:block}
+.duo-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.duo-tables .table-wrap{margin:0}
+.duo-tables>*{min-width:0}
+.table-caption{margin:0 0 8px;color:var(--ink);font-size:13px;font-weight:700}
+.table-caption span{color:var(--faint);font-weight:400}
+.table-wrap td{overflow-wrap:anywhere}
+.rules-table td{font-size:12px}
+.rules-table td:nth-child(2){min-width:240px}
+.rules-table td:nth-child(4),.rules-table td:nth-child(5){white-space:nowrap}
+.rules-table .grade-old{color:var(--muted)}
+.rules-table .grade-new{color:var(--ink)}
+.rules-table .grade-lab{display:inline-block;min-width:28px;margin-right:5px;color:var(--faint);font-size:10px}
+.rules-table tr.rule-flip{background:#f1fbf8}
+.rules-table tr.rule-still{background:#fffdfd}
+.rules-table tr.rule-still-red{background:#fff7f8}
+.rules-table tbody tr:hover{background:#f6f9fc}
+.rules-table tbody tr.rule-flip:hover{background:#e9f8f3}
+.rules-table tbody tr.rule-still-red:hover{background:#fff0f2}
+.filter-quick{display:flex;flex-wrap:wrap;gap:7px}
+.tag-arrow{color:var(--faint);font-weight:700}
+.row-warn{background:#fff8e8!important}
+.row-warn td{background:#fff8e8!important}
+
+/* Rule movement cards */
+.move-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:14px}
+.move-card{padding:16px 17px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.move-card .move-value{display:block;color:var(--ink);font-size:28px;font-weight:800;line-height:1.15}
+.move-card .move-label{display:block;margin-top:4px;color:var(--muted);font-size:12px;font-weight:650}
+.move-card .move-detail{display:block;margin-top:7px;color:var(--faint);font-size:11px;line-height:1.55}
+.move-card.flip{border-color:#b9ded5;background:#f4fbf9}
+.move-card.flip .move-value{color:#126454}
+
+/* Flip cards */
+.flip-index{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 0}
+.flip-card{margin:13px 0;padding:19px 21px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:#fff}
+.flip-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:9px}
+.flip-head h3{margin:3px 0 0;font-size:16px;line-height:1.45}
+.flip-id{color:var(--blue);font:750 13px/1.4 Consolas,monospace}
+.flip-tags{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.flip-blocks{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.flip-block{padding:13px 14px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe}
+.flip-block.old{border-left:3px solid #9db0c4}
+.flip-block.new{border-left:3px solid var(--accent);background:#f5fbf9}
+.flip-block h4{margin:0 0 6px;font-size:11px;letter-spacing:.04em;color:var(--faint)}
+.flip-block p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}
+.flip-block p+p{margin-top:6px}
+.flip-caveat{margin-top:11px;padding:10px 12px;border-left:3px solid #bd7a00;border-radius:0 6px 6px 0;background:#fff8e8;color:#694d17;font-size:12px;line-height:1.65}
+.flip-caveat strong{color:#5b3d08}
+
+/* Reason detail blocks inside rule-item */
+.rule-reason{margin:0 0 10px;color:var(--ink);font-size:13px;line-height:1.75}
+.rule-compare{margin:0 0 10px;color:var(--muted);font-size:12px;line-height:1.7}
+.rule-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.rule-note{margin:8px 0 0;color:var(--faint);font-size:11px;line-height:1.6}
+
+/* Reason boxes (N/A lists, old bugs) */
+.reason-box{margin:12px 0;border:1px solid var(--line);border-radius:9px;background:#fff}
+.reason-box>summary{cursor:pointer;padding:13px 16px;font-size:13px;font-weight:700;list-style-position:outside}
+.reason-box>summary:hover{background:#f7fafc}
+.reason-box[open]>summary{border-bottom:1px solid var(--line)}
+.reason-box .reason-body{padding:5px 16px 14px}
+.reason-box .reason-body p{margin:8px 0;color:var(--muted);font-size:12px}
+.reason-box .reason-body .clean-list li{font-size:12px}
+
+/* Chain cards */
+.chain-list{display:grid;gap:12px;margin-top:14px}
+.chain-card{padding:19px 21px;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;background:#fff}
+.chain-card.p1{border-left-color:var(--red)}
+.chain-card.p2{border-left-color:var(--amber)}
+.chain-head{display:flex;flex-wrap:wrap;align-items:center;gap:7px 9px}
+.chain-head h3{margin:0;font-size:16px;line-height:1.45;flex:1 1 280px}
+.chain-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.chain-card p{margin:8px 0 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.chain-card p strong{color:var(--ink)}
+.chain-card .chain-fix{color:#244f47;background:#f3fbf8;border-left:3px solid var(--accent);padding:8px 10px;border-radius:0 6px 6px 0}
+.chain-note{margin:8px 0 0;padding:8px 10px;border-left:3px solid #bd7a00;background:#fff8e8;color:#694d17;font-size:12px;line-height:1.6}
+.chain-note.blue{border-left-color:var(--blue);background:#f2f6fc;color:#354f70}
+.map-table td:first-child{font-weight:700}
+.map-table td:nth-child(3){white-space:nowrap}
+.map-table td:nth-child(2),.map-table td:nth-child(4){white-space:nowrap}
+
+/* Bug cards */
+.bug-list{display:grid;gap:11px;margin-top:13px}
+.bug-card{padding:17px 19px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.bug-head{display:flex;flex-wrap:wrap;align-items:center;gap:7px 9px}
+.bug-head h3{margin:0;font-size:15px;line-height:1.45}
+.bug-id{color:var(--blue);font:750 12px/1.4 Consolas,monospace}
+.bug-loc{margin:7px 0 0;color:#31506f;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.bug-card p{margin:7px 0 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.bug-card p strong{color:var(--ink)}
+.bug-fix{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--accent);background:#f3fbf8;color:#244f47;font-size:12px;line-height:1.65;border-radius:0 6px 6px 0}
+
+/* Priorities */
+.priority-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.priority-card{padding:18px 19px;border:1px solid var(--line);border-top:4px solid var(--priority,var(--blue));border-radius:10px;background:#fff}
+.priority-card h3{margin:0 0 6px;font-size:16px;color:var(--priority,var(--blue));line-height:1.4}
+.priority-card .priority-sub{margin:0 0 8px;color:var(--faint);font-size:11px;line-height:1.5}
+.priority-card ul{margin:0;padding-left:18px;color:var(--muted);font-size:12px;line-height:1.75}
+.priority-card li{margin:3px 0}
+.priority-card code{font-size:.9em}
+.priority-card a{color:#285b96;text-decoration:underline;text-underline-offset:2px}
+
+/* Misc */
+.inline-links{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.evidence-note{padding:14px 16px;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft);font-size:12px;color:var(--muted);line-height:1.7}
+.evidence-note strong{color:var(--ink)}
+.category-tag{display:inline-flex;align-items:center;min-height:22px;padding:2px 7px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--muted);font-size:10px;line-height:1.35;white-space:nowrap}
+.category-tag.before{border-color:#cad6e4;background:var(--before-soft);color:#405871}
+.category-tag.after{border-color:#b9ded5;background:var(--after-soft);color:#126454}
+.verdict-arrow{color:var(--faint);font-weight:700}
+.tag-gray{border-color:var(--line);background:#f5f7fa;color:var(--muted)}
+.tag-blue{border-color:#b8cdef;background:var(--blue-soft);color:#285da8}
+.tag-amber{border-color:#ead29b;background:var(--amber-soft);color:#805400}
+
+/* Responsive */
+@media(max-width:1200px){
+  .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:1023px){
+  .audit-compare,.duo-tables,.priority-grid{grid-template-columns:1fr}
+  .flip-blocks{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .move-grid{grid-template-columns:1fr}
+  .kpi-values .to{font-size:24px}
+  .kpi-values .from{font-size:20px}
+  .audit-card{padding:16px}
+  .flip-card,.chain-card,.bug-card,.priority-card{padding:15px}
+  .ba-bar-row{grid-template-columns:1fr;gap:5px}
+  .audit-facts li{grid-template-columns:90px minmax(0,1fr)}
+  .flip-head,.chain-head{display:block}
+  .flip-tags{justify-content:flex-start;margin-top:7px}
+  .chain-head h3{margin-top:5px}
+  .filter-meta{align-items:stretch}
+  .table-wrap table.cmp-table,.table-wrap table.map-table,.table-wrap table.detector-table,.table-wrap table.table-wide{min-width:720px}
+  .table-wrap table.rules-table{min-width:920px}
+}
+
+/* Print */
+@media print{
+  .skip-link,.ba-tools,.filter-panel,.hero-actions,.inline-links{display:none!important}
+  .audit-compare,.priority-grid{grid-template-columns:1fr 1fr}
+  .duo-tables{grid-template-columns:1fr!important}
+  .audit-card,.kpi,.move-card,.flip-card,.chain-card,.bug-card,.priority-card,.reason-box{break-inside:avoid}
+  body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rules-table tr{break-inside:avoid}
+  .ba-track .bar{border:1px solid #aaa}
+  .referenced-only-print{display:block}
+  .table-wrap{overflow:visible}
+  .table-wrap table{min-width:0!important;font-size:8.5pt}
+  .table-wrap table.cmp-table,.table-wrap table.map-table,.table-wrap table.detector-table,.table-wrap table.table-wide,.table-wrap table.rules-table{min-width:0!important}
+  .data-table th,.cmp-table th,.rules-table th{white-space:normal}
+  .rules-table td:nth-child(2){min-width:0!important}
+  .rules-table td:nth-child(4),.rules-table td:nth-child(5){white-space:normal}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳至正文</a>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+<div class="sidebar-brand"><a class="brand-mark" href="#overview" aria-label="返回首页 · 两次审计对照">SCR</a><div class="brand-name">标准代码审查 Skill<span class="brand-sub">两次真实审计 · 前后对照</span></div><button class="btn btn-dark btn-small sidebar-close" id="closeMenu" type="button" aria-label="关闭目录">✕</button></div>
+<div class="sidebar-scroll"><nav aria-label="主要目录">
+<ul class="nav-list">
+<li><a class="nav-primary" href="#overview" data-section="overview"><span class="nav-no">00</span><span>首页 · 两次审计</span><span class="nav-count">6</span></a></li>
+<li><a class="nav-primary" href="#method" data-section="method"><span class="nav-no">01</span><span>阅读口径与边界</span><span class="nav-count">4</span></a></li>
+<li><a class="nav-primary" href="#dashboard" data-section="dashboard"><span class="nav-no">02</span><span>对照仪表盘</span><span class="nav-count">5</span></a></li>
+<li><a class="nav-primary" href="#flips" data-section="flips"><span class="nav-no">03</span><span>转为符合的 6 条</span><span class="nav-count">6</span></a></li>
+<li><a class="nav-primary" href="#residual" data-section="residual"><span class="nav-no">04</span><span>仍未通过</span><span class="nav-count">12</span></a></li>
+<li><a class="nav-primary" href="#chains" data-section="chains"><span class="nav-no">05</span><span>攻击链演变</span><span class="nav-count">4</span></a></li>
+<li><a class="nav-primary" href="#bugs" data-section="bugs"><span class="nav-no">06</span><span>代码级 Bug</span><span class="nav-count">7</span></a></li>
+<li><a class="nav-primary" href="#matrix" data-section="matrix"><span class="nav-no">07</span><span>41 条规则对照</span><span class="nav-count">41</span></a></li>
+<li><a class="nav-primary" href="#coverage" data-section="coverage"><span class="nav-no">08</span><span>检测器与覆盖</span><span class="nav-count">15</span></a></li>
+<li><a class="nav-primary" href="#priorities" data-section="priorities"><span class="nav-no">09</span><span>优先序与边界</span><span class="nav-count">4</span></a></li>
+</ul>
+</nav></div>
+<div class="sidebar-footer"><button class="btn btn-dark" id="printButton" type="button">打印 / 导出 PDF</button><p class="sidebar-note">同一项目 · 同一规则库 1.0.0 · 同一 L2 级别<br>本页只做两份报告的对照整理，不产生新判定，也不修改原报告。</p></div>
+</aside>
+<div class="backdrop" id="backdrop"></div>
+<div class="main-shell">
+<header class="toolbar"><button class="btn btn-small menu-button" id="openMenu" type="button" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><div class="toolbar-breadcrumb" id="breadcrumb">标准代码审查 Skill / <strong>首页 / 两次审计对照</strong></div><div class="toolbar-actions"><a class="btn btn-small hide-mobile" href="standard-code-review-presentation.html">原说明页</a><a class="btn btn-small" href="#matrix">检索 41 条规则</a></div></header>
+<main class="content" id="main" tabindex="-1">
+
+<section class="content-section" id="overview" data-title="首页 / 两次审计对照">
+<div class="hero">
+<span class="section-kicker">BEFORE / AFTER · FSP-PARENT · 2026-12-18 → 2026-12-23</span>
+<h1>同一项目，两次审计：<br>从 xc-bugfix 到 domestication_v1.0.2</h1>
+<p>同一代码库、同一套 41 条规则、同一 L2 级别，前后做了两次完整的代码安全审计。两次结论都是 <strong>不通过</strong>：有 6 条规则从“不符合”转为“符合”，红线项从 8 条降到 6 条；但仍有 6 条红线不符合、3 条待人工确认，不能对外宣称通过。</p>
+<div class="hero-actions"><a class="btn btn-primary" href="#dashboard">看指标对照 ↓</a><a class="btn" href="#flips">6 条转为符合</a><a class="btn" href="#matrix">检索 41 条规则</a></div>
+<div class="evidence-chain" aria-label="证据追溯链"><span class="chain-node">原始报告与产物</span><span class="chain-arrow">→</span><span class="chain-node">41 条判定矩阵</span><span class="chain-arrow">→</span><span class="chain-node">检测器证据</span><span class="chain-arrow">→</span><span class="chain-node">红队推演</span><span class="chain-arrow">→</span><span class="chain-node">整改优先序</span></div>
+</div>
+
+<div class="kpi-grid" aria-label="核心数字对照">
+<div class="kpi"><span class="kpi-label">红线不符合（不可豁免）</span><div class="kpi-values"><span class="from">8</span><span class="arrow">→</span><span class="to">6</span></div><span class="kpi-note">2.4.1、2.7.2 转为符合；其余 6 条仍在</span></div>
+<div class="kpi"><span class="kpi-label">不符合规则</span><div class="kpi-values"><span class="from">18</span><span class="arrow">→</span><span class="to">12</span></div><span class="kpi-note">41 条规则中；新增不符合 0 条</span></div>
+<div class="kpi"><span class="kpi-label">符合规则</span><div class="kpi-values"><span class="from">10</span><span class="arrow">→</span><span class="to">16</span></div><span class="kpi-note">6 条均由“不符合”转为“符合”</span></div>
+<div class="kpi"><span class="kpi-label">问题汇总（summary）</span><div class="kpi-values"><span class="from">40</span><span class="arrow">→</span><span class="to">33</span></div><span class="kpi-note">高 20→10；中 11→12；低 2→4；待确认 7→7</span></div>
+<div class="kpi"><span class="kpi-label">采信攻击链</span><div class="kpi-values"><span class="from">6</span><span class="arrow">→</span><span class="to">4</span></div><span class="kpi-note">已证实 3→1；待验证 3→3</span></div>
+<div class="kpi"><span class="kpi-label">代码级 Bug</span><div class="kpi-values"><span class="from">6</span><span class="arrow">→</span><span class="to">7</span></div><span class="kpi-note">新清单 7 个均为“已证实”</span></div>
+</div>
+
+<div class="callout danger"><strong>结论仍是“不通过”。</strong> 本次红线不符合（均不可豁免，规范 6.2）：<code>2.6.1</code>、<code>2.6.2</code>、<code>2.6.5</code>、<code>2.7.1</code>、<code>2.7.3</code>、<code>2.8.4</code>。上次的 8 条红线中，<code>2.4.1</code> 与 <code>2.7.2</code> 转为符合；其余 6 条未关闭。</div>
+
+<div class="callout warning"><strong>读这份对照前，先记住四点：</strong>
+<ul class="clean-list">
+<li><strong>结论没变。</strong> 两次都是“不通过”。本轮没有任何规则新增不符合，但 6 条红线仍未关闭。</li>
+<li><strong>趋势指标不是合规评分。</strong> 合规度 32.3% → 51.6%、风险指数 156 → 102 只是实现层趋势度量，不决定结论与门禁，不得对外称合规评分/认证。</li>
+<li><strong>部分“符合”还在等回写。</strong> 新红队在回写表中要求 <code>2.4.1</code>（ATK-03、ATK-04）与 <code>2.5.1</code>（ATK-02）按攻击链证据回写 <code>overrides.json</code> 后重新 judge；本页按正式判定矩阵展示，不擅自改判。</li>
+<li><strong>判定有可见性边界。</strong> 依据是静态源码与仓库配置；网关/WAF、中台侧验签与频控不可见。两次被审目录都疑似脱敏副本（2/42 → 3/49 个敏感配置项为占位符/空值），配置类结论对真实仓库不成立。</li>
+</ul>
+</div>
+
+<h2 class="subheading">两次审计，两个时间点</h2>
+<div class="audit-compare">
+<article class="audit-card before">
+<div class="audit-head"><span class="audit-label">上次审计 · BEFORE</span><span class="tag tag-gray">基线</span></div>
+<p class="audit-branch"><strong>fsp-parent</strong> <span>· 基线分支 xc-bugfix（据本次复核说明）</span></p>
+<ul class="audit-facts">
+<li><span>报告时间</span><strong>2026-12-18T11:32:54+08:00</strong></li>
+<li><span>规则库 / 级别</span><strong>1.0.0 / L2</strong></li>
+<li><span>结论</span><strong class="bad">不通过</strong></li>
+<li><span>红线不符合</span><strong>8 条</strong></li>
+<li><span>规则判定（41）</span><strong>符合 10 · 不符合 18 · 不适用 10 · 待确认 3 · 未执行 0</strong></li>
+<li><span>问题汇总</span><strong>40 项：高 20 / 中 11 / 低 2 / 待确认 7</strong></li>
+<li><span>攻击链 / Bug / CVE</span><strong>6 条（已证实 3）/ 6 个 / 5 条</strong></li>
+<li><span>人工复核</span><strong>23 / 372（6.2%）</strong></li>
+<li><span>匿名接口 / 未关闭</span><strong>46 / 3</strong></li>
+<li><span>扫描文件 / 组件清单</span><strong>472 / 88（精确版本 47）</strong></li>
+</ul>
+</article>
+<article class="audit-card after">
+<div class="audit-head"><span class="audit-label">本次审计 · AFTER</span><span class="tag tag-green">本轮</span></div>
+<p class="audit-branch"><strong>fsp-parent</strong> <span>· 本分支 domestication_v1.0.2</span></p>
+<ul class="audit-facts">
+<li><span>报告时间</span><strong>2026-12-23T16:33:59+08:00</strong></li>
+<li><span>规则库 / 级别</span><strong>1.0.0 / L2</strong></li>
+<li><span>结论</span><strong class="bad">不通过</strong></li>
+<li><span>红线不符合</span><strong>6 条</strong></li>
+<li><span>规则判定（41）</span><strong>符合 16 · 不符合 12 · 不适用 10 · 待确认 3 · 未执行 0</strong></li>
+<li><span>问题汇总</span><strong>33 项：高 10 / 中 12 / 低 4 / 待确认 7</strong></li>
+<li><span>攻击链 / Bug / CVE</span><strong>4 条（已证实 1）/ 7 个 / 6 条（5 MEDIUM + 1 LOW）</strong></li>
+<li><span>人工复核</span><strong>29 / 375（7.7%）</strong></li>
+<li><span>匿名接口 / 未关闭</span><strong>38 / 1</strong></li>
+<li><span>扫描文件 / 组件清单</span><strong>484 / 89（精确版本 48）</strong></li>
+</ul>
+</article>
+</div>
+<p class="table-note">问题汇总条数来自两份 summary 报告：旧版 40 项、新版 33 项。它与 41 条规则矩阵不是同一层，不能直接用“40→33”推导合规变化。详细口径见 <a href="#method">阅读口径</a>。</p>
+</section>
+<section class="content-section" id="method" data-title="阅读口径与边界">
+<div class="section-heading"><div class="section-number">01</div><div><span class="section-kicker">SCOPE &amp; METHOD</span><h2>阅读口径：同一把尺子，才谈得上前后</h2><p>两次都是完整审计，不是只复查上次的问题清单：同一项目、同一套 41 条规则、同一规则库 1.0.0、同一 L2 级别，并使用同一份核心准则。先理解判定规则，再看数字变化。</p></div></div>
+
+<div class="three-grid">
+<div class="info-box"><h3>41 条规则</h3><ul class="clean-list"><li><strong>L1 21 条 / L2 20 条</strong>；两次判定矩阵均为 41 条。</li><li>自动化方式：<strong>AUTO 14 / SEMI 19 / MANUAL 8</strong>。</li><li><strong>16 条不可豁免，25 条可按规定申请书面豁免</strong>；红线是不可豁免属性，不等同于严重度标签。</li></ul></div>
+<div class="info-box"><h3>7 个阶段 · 27 步 · 15 类缺陷</h3><ul class="clean-list"><li>流程从项目背景初调、规则初筛，到红队推演、覆盖账本与报告交付。</li><li>两次都有 <strong>2 步未执行</strong>：步骤 21 传递依赖解析、步骤 24 许可证与恶意包检查。</li><li>缺陷类 D01–D15：<strong>已覆盖 14 / 部分覆盖 1（D14 供应链）/ 缺口 0 / 未执行 0</strong>。</li></ul></div>
+<div class="info-box"><h3>同一依据文件</h3><ul class="clean-list"><li>核心准则：《代码编写与安全审计规范.docx》（V1.0）—— 规则与判定的唯一来源。</li><li>规则库 1.0.0；两份报告 §2.2 列出的被引用依据文件相同。</li><li>法律/行政法规、推荐性国家标准、行业标准与国际参考框架的效力不同；依据的性质须按其类别理解（介绍页有完整说明）。</li></ul></div>
+</div>
+
+<h3 class="subheading">结论怎么得出：判定优先级（高 → 低）</h3>
+<div class="decision-grid">
+<div class="decision-card" style="--decision:var(--red)"><h3>1 · 不通过</h3><p>任一不可豁免红线条款被判定为不符合；红线 waived 也无效。</p></div>
+<div class="decision-card" style="--decision:var(--amber)"><h3>2 · 有条件通过</h3><p>否则，只要存在任一不符合即为有条件通过；普通不符合与待确认并存时仍走此分支。</p></div>
+<div class="decision-card" style="--decision:var(--violet)"><h3>3 · 未能形成结论</h3><p>没有不符合，但仍有待人工确认或未执行项，不得写通过。</p></div>
+<div class="decision-card" style="--decision:var(--accent)"><h3>4 · 通过</h3><p>其余适用条款全部符合，或有实质理由的不适用；不能由工具未命中直接推出。</p></div>
+</div>
+<p class="table-note">两次审计都落在第 1 档“不通过”。本次有 6 条红线不符合、3 条待人工确认，规则判定未执行 0 条；6 条转为符合不足以改变结论。</p>
+
+<div class="three-grid" style="margin-top:18px">
+<div class="info-box"><h3>人工判定准入</h3><ul class="clean-list"><li>“符合”必须附 evidence 证据位置。</li><li>“不适用”必须有实质理由。</li><li>waived=true 必须附 waiver_ref。</li><li>缺 _review 时不得声称全面人工审查。</li></ul></div>
+<div class="info-box"><h3>红线条款的两层含义</h3><ul class="clean-list"><li>不可豁免属性来自规范；本次 6 条红线均为“红线（不可豁免）”。</li><li>红线不符合会直接触发“不通过”，不能靠普通整改关闭。</li><li>严重度（high/medium）与红线属性是两套标签，不要混读。</li></ul></div>
+<div class="info-box"><h3>趋势不是规范评分</h3><ul class="clean-list"><li>合规度与风险指数仅用于趋势观察。</li><li>不决定符合性结论与门禁，不得称为合规认证。</li><li>红队影响合规须回写 overrides 重跑 judge。</li><li>本页不重新计算任何指标，只引用报告原值。</li></ul></div>
+</div>
+
+<details class="reason-box">
+<summary>展开：规则库挂接的 25 份依据文件（与介绍页一致）</summary>
+<div class="reason-body">
+<p>规则库共挂接 25 份依据文件；两份报告 §2.2 的引用表均列出 20 项，所以两处数量看起来不同。这里沿用介绍页的分类口径：</p>
+<ul class="clean-list">
+<li><strong>法律、行政法规 5 份：</strong>网络安全法（2025 修正，主席令第 61 号）、数据安全法（主席令第 84 号）、个人信息保护法（主席令第 91 号）、密码法（主席令第 35 号）、关键信息基础设施安全保护条例（国务院令第 745 号）。</li>
+<li><strong>国家标准 9 份：</strong>GB/T 22239-2019、GB/T 39412-2020、GB/T 38674-2020、GB/T 34943-2017、GB/T 34944-2017、GB/T 34946-2017、GB/T 43698-2024、GB/T 42884-2023、GB/T 35273-2020。</li>
+<li><strong>金融行业标准 4 份：</strong>JR/T 0071.2-2020、JR/T 0071.5-2020、JR/T 0068-2020、JR/T 0185-2020（银发〔2020〕44 号）。</li>
+<li><strong>国际标准 / 框架 5 份：</strong>OWASP ASVS 5.0.0、OWASP Top 10 2025 A01–A10、NIST SP 800-218 SSDF、ISO/IEC 27001:2022 Annex A 8.28、PCI DSS（规则库未指定版本）。</li>
+<li><strong>其他待补 2 份：</strong>安全编码通用要求、密评要求。</li>
+</ul>
+<p>依据的效力不能混读：法律、行政法规具有约束力；GB/T 与 JR/T 等推荐性标准、国际参考框架的适用性须结合监管、合同或内部制度另行论证；具体结论以规范条款和判定矩阵为准。</p>
+</div>
+</details>
+
+<div class="callout neutral"><strong>本页怎么读“变化”：</strong>只把同一批 41 条规则放在一起比较；问题汇总、攻击链、Bug、检测器候选是不同层次的材料，不能被直接相减或互相替代。红队不产生新的合规判定；本页只描述报告里已经写下的判定和标记。</div>
+</section>
+<section class="content-section" id="dashboard" data-title="对照仪表盘">
+<div class="section-heading"><div class="section-number">02</div><div><span class="section-kicker">DASHBOARD · BEFORE / AFTER</span><h2>对照仪表盘：6 条转符合，6 条红线仍在</h2><p>先看总盘。红线由 8 条降到 6 条，不符合由 18 条降到 12 条；但结论仍是不通过，因为 6 条红线一条未少。</p></div></div>
+
+<h3 class="subheading" id="verdicts">判定分布：只有“不符合 → 符合”这一种变化</h3>
+<div class="ba-bars" role="group" aria-label="41 条规则在两次审计中的判定分布">
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>符合</strong><span>有证据支撑</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:24.4%"></i></div><b>10</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:39.0%"></i></div><b>16</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>不符合</strong><span>仍需整改</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:43.9%"></i></div><b>18</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:29.3%"></i></div><b>12</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>不适用</strong><span>须有实质理由</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:24.4%"></i></div><b>10</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:24.4%"></i></div><b>10</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>待人工确认</strong><span>不参与“通过”</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"><i style="width:7.3%"></i></div><b>3</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"><i style="width:7.3%"></i></div><b>3</b></div>
+</div></div>
+<div class="ba-bar-row"><div class="ba-bar-name"><strong>未执行</strong><span>规则判定层面为 0</span></div><div class="ba-tracks">
+<div class="ba-track before"><span>上次</span><div class="bar"></div><b>0</b></div>
+<div class="ba-track after"><span>本次</span><div class="bar"></div><b>0</b></div>
+</div></div>
+</div>
+<p class="table-note">每条规则的判定可在 <a href="#matrix">41 条规则对照</a> 中筛选查看。两次合计均为 41 条；除 6 条“不符合→符合”外，其余 35 条判定不变。</p>
+
+<div class="callout neutral"><strong>红线流转：</strong>上次 8 条（<code>2.4.1</code>、<code>2.6.1</code>、<code>2.6.2</code>、<code>2.6.5</code>、<code>2.7.1</code>、<code>2.7.2</code>、<code>2.7.3</code>、<code>2.8.4</code>）→ 本次 6 条（<code>2.6.1</code>、<code>2.6.2</code>、<code>2.6.5</code>、<code>2.7.1</code>、<code>2.7.3</code>、<code>2.8.4</code>）。移出红线的是 <code>2.4.1</code> 与 <code>2.7.2</code>；新增红线 <strong>0 条</strong>。</div>
+
+<h3 class="subheading" id="metrics">关键指标对照</h3>
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="关键指标两次审计对照">
+<thead><tr><th scope="col">指标</th><th scope="col">上次 · 2026-12-18</th><th scope="col">本次 · 2026-12-23</th><th scope="col">变化 / 备注</th></tr></thead>
+<tbody>
+<tr><td>规范符合性结论</td><td><strong>不通过</strong></td><td><strong>不通过</strong></td><td>不变；两次都有红线不符合</td></tr>
+<tr><td>红线不符合（不可豁免）</td><td>8 条</td><td>6 条</td><td>−2；<code>2.4.1</code>、<code>2.7.2</code> 转为符合</td></tr>
+<tr><td>规则判定（41 条）</td><td>符合 10 / 不符合 18 / 不适用 10 / 待确认 3 / 未执行 0</td><td>符合 16 / 不符合 12 / 不适用 10 / 待确认 3 / 未执行 0</td><td>符合 +6；不符合 −6</td></tr>
+<tr><td>合规度（趋势指标）</td><td>32.3%</td><td>51.6%</td><td>+19.3 个百分点；<strong>非规范评分</strong></td></tr>
+<tr><td>风险指数（趋势指标）</td><td>156</td><td>102</td><td>−54；<strong>非规范评分</strong></td></tr>
+<tr><td>问题汇总（summary）</td><td>40 项（高 20 / 中 11 / 低 2 / 待确认 7）</td><td>33 项（高 10 / 中 12 / 低 4 / 待确认 7）</td><td>−7；与规则矩阵不是同一层</td></tr>
+<tr><td>采信攻击链</td><td>6 条（已证实 3 / 待验证 3）</td><td>4 条（已证实 1 / 待验证 3）</td><td>−2；最优先均为 ATK-01</td></tr>
+<tr><td>代码级 Bug</td><td>6 个</td><td>7 个</td><td>+1；新清单全部为“已证实”</td></tr>
+<tr><td>组件漏洞</td><td>5 条（MEDIUM 5）</td><td>6 条（MEDIUM 5 + LOW 1）</td><td>+1 个 LOW（新增 jasypt-spring-boot）</td></tr>
+<tr><td>查询组件 / 命中漏洞组件</td><td>40 / 2</td><td>41 / 3</td><td>+1 / +1</td></tr>
+<tr><td>扫描文件 / 模块 / 组件清单</td><td>472 / 9 / 88（精确 47，未定 41）</td><td>484 / 9 / 89（精确 48，未定 41）</td><td>文件 +12；组件 +1；未定版本仍 41</td></tr>
+<tr><td>人工复核 / 主源码文件</td><td>23 / 372（6.2%）</td><td>29 / 375（7.7%）</td><td>复核文件 +6</td></tr>
+<tr><td>匿名接口 / 未关闭</td><td>46 / 3</td><td>38 / 1</td><td>匿名接口 −8；未关闭 −2</td></tr>
+<tr><td>外部连接 / 明文 HTTP 目标</td><td>17 / 8</td><td>21 / 10</td><td>+4 / +2</td></tr>
+<tr><td>密钥与凭据 / 弱值</td><td>57 / 13</td><td>67 / 16</td><td>+10 / +3</td></tr>
+<tr><td>历史提交命中（扫描提交）</td><td>23（300）</td><td>23（300）</td><td>不变</td></tr>
+<tr><td>疑似脱敏配置项 / 文件</td><td>2/42（2 个文件）</td><td>3/49（3 个文件）</td><td>两次均疑似脱敏副本</td></tr>
+<tr><td>未执行步骤</td><td>2 步（21、24）</td><td>2 步（21、24）</td><td>不变；均缺 mvn / --tree-file 等前提</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">“问题汇总”把规范不符合项、攻击链、Bug、CVE、匿名接口等按风险级别和问题类型归并，允许一个组件/条目拆成多项，因此不是 41 条规则的另一种写法。高由 20 降到 10，也不等于消除了 10 条规则红线——红线是 8→6。</p>
+
+<h3 class="subheading" id="issues">问题类型 × 风险级别：上次 40 项 → 本次 33 项</h3>
+<div class="duo-tables">
+<div>
+<p class="table-caption">上次 · 2026-12-18 <span>40 项</span></p>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="上次问题类型与风险级别分布">
+<thead><tr><th scope="col">问题类型</th><th scope="col">高</th><th scope="col">中</th><th scope="col">低</th><th scope="col">待确认</th><th scope="col">合计</th></tr></thead>
+<tbody>
+<tr><td>第三方组件与供应链</td><td>1</td><td>6</td><td>—</td><td>—</td><td>7</td></tr>
+<tr><td>Web 前端与 API 安全</td><td>3</td><td>1</td><td>1</td><td>—</td><td>5</td></tr>
+<tr><td>密码学应用</td><td>5</td><td>—</td><td>—</td><td>—</td><td>5</td></tr>
+<tr><td>数据保护与个人信息</td><td>3</td><td>1</td><td>—</td><td>1</td><td>5</td></tr>
+<tr><td>业务逻辑与数据校验</td><td>3</td><td>1</td><td>—</td><td>—</td><td>4</td></tr>
+<tr><td>安全编码与架构</td><td>1</td><td>1</td><td>1</td><td>1</td><td>4</td></tr>
+<tr><td>授权与访问控制</td><td>2</td><td>1</td><td>—</td><td>1</td><td>4</td></tr>
+<tr><td>匿名接口处置</td><td>1</td><td>—</td><td>—</td><td>1</td><td>2</td></tr>
+<tr><td>认证与会话管理</td><td>1</td><td>—</td><td>—</td><td>1</td><td>2</td></tr>
+<tr><td>安全日志与错误处理</td><td>—</td><td>—</td><td>—</td><td>2</td><td>2</td></tr>
+<tr><td><strong>合计</strong></td><td><strong>20</strong></td><td><strong>11</strong></td><td><strong>2</strong></td><td><strong>7</strong></td><td><strong>40</strong></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div>
+<p class="table-caption">本次 · 2026-12-23 <span>33 项</span></p>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="本次问题类型与风险级别分布">
+<thead><tr><th scope="col">问题类型</th><th scope="col">高</th><th scope="col">中</th><th scope="col">低</th><th scope="col">待确认</th><th scope="col">合计</th></tr></thead>
+<tbody>
+<tr><td>第三方组件与供应链</td><td>1</td><td>7</td><td>1</td><td>—</td><td>9</td></tr>
+<tr><td>密码学应用</td><td>4</td><td>1</td><td>—</td><td>—</td><td>5</td></tr>
+<tr><td>数据保护与个人信息</td><td>2</td><td>—</td><td>2</td><td>1</td><td>5</td></tr>
+<tr><td>Web 前端与 API 安全</td><td>1</td><td>2</td><td>1</td><td>—</td><td>4</td></tr>
+<tr><td>安全编码与架构</td><td>1</td><td>1</td><td>—</td><td>1</td><td>3</td></tr>
+<tr><td>业务逻辑与数据校验</td><td>1</td><td>1</td><td>—</td><td>—</td><td>2</td></tr>
+<tr><td>安全日志与错误处理</td><td>—</td><td>—</td><td>—</td><td>2</td><td>2</td></tr>
+<tr><td>匿名接口处置</td><td>—</td><td>—</td><td>—</td><td>1</td><td>1</td></tr>
+<tr><td>授权与访问控制</td><td>—</td><td>—</td><td>—</td><td>1</td><td>1</td></tr>
+<tr><td>认证与会话管理</td><td>—</td><td>—</td><td>—</td><td>1</td><td>1</td></tr>
+<tr><td><strong>合计</strong></td><td><strong>10</strong></td><td><strong>12</strong></td><td><strong>4</strong></td><td><strong>7</strong></td><td><strong>33</strong></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<h3 class="subheading" id="moves">规则流转：没有新增不符合</h3>
+<div class="move-grid">
+<div class="move-card flip"><span class="move-value">6</span><span class="move-label">不符合 → 符合</span><span class="move-detail">2.2.3、2.3.2、2.4.1、2.5.1、2.5.2、2.7.2</span></div>
+<div class="move-card"><span class="move-value">10</span><span class="move-label">保持符合</span><span class="move-detail">两次判定均为“符合”的其余 10 条</span></div>
+<div class="move-card"><span class="move-value">12</span><span class="move-label">保持不符合</span><span class="move-detail">6 条红线 + 6 条 P1；全部在旧报告中也已是不符合</span></div>
+<div class="move-card"><span class="move-value">10</span><span class="move-label">保持不适用</span><span class="move-detail">两次均给出相同的实质理由</span></div>
+<div class="move-card"><span class="move-value">3</span><span class="move-label">保持待人工确认</span><span class="move-detail">2.7.4、2.9.1、2.9.2；不参与“通过”</span></div>
+<div class="move-card"><span class="move-value">0</span><span class="move-label">新增不符合 · 未执行</span><span class="move-detail">本轮没有其他方向的判定变化；规则判定未执行 0 条</span></div>
+</div>
+<p class="table-note">合计 6 + 10 + 12 + 10 + 3 = 41。旧报告 18 条不符合中的 6 条转符合、其余 12 条保留；不存在新增不符合，也不存在符合→不符合的回落。</p>
+</section>
+<section class="content-section" id="flips" data-title="转为符合的 6 条">
+<div class="section-heading"><div class="section-number">03</div><div><span class="section-kicker">FLIPPED TO COMPLIANT · 6 RULES</span><h2>转为符合的 6 条：变化与残余风险</h2><p>6 条规则由“不符合”转为“符合”，其中 2 条来自旧红线。本次报告复核说明列出的整改核对结果包括：匿名透传接口、/sync 入口、登录锁定、短信频控、防枚举、token 日志、SM2 私钥加密存储、越权比对已激活“均核实到位”。注意：新报告没有为每条转符合规则都展开完整的逐项新证据，以下按报告正文与红队表整理。</p></div></div>
+
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="转为符合的六条规则一览">
+<thead><tr><th scope="col">条款</th><th scope="col">上次判定</th><th scope="col">本次判定</th><th scope="col">缺陷级（上次）</th><th scope="col">缺陷级（本次）</th><th scope="col">旧红线</th><th scope="col">红队回写</th></tr></thead>
+<tbody>
+<tr><td><code>2.2.3</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → medium</td><td>high → -</td><td>否</td><td>—</td></tr>
+<tr><td><code>2.3.2</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td>否</td><td>—</td></tr>
+<tr><td><code>2.4.1</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td><strong>是</strong></td><td><span class="tag tag-amber">ATK-03、ATK-04 → 需回写</span></td></tr>
+<tr><td><code>2.5.1</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td>否</td><td><span class="tag tag-amber">ATK-02 → 需回写</span></td></tr>
+<tr><td><code>2.5.2</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td>否</td><td>—</td></tr>
+<tr><td><code>2.7.2</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td><strong>是</strong></td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">“需回写”来自新报告红队 §七：相关条款当前判定为“符合”，但红队要求按攻击链证据回写 <code>overrides.json</code> 后重新 judge。回写前，本页仍按正式判定矩阵展示。缺陷级为各报告原文的“基础→最终”。</p>
+
+<article class="flip-card" id="flip-2-2-3">
+<div class="flip-head"><div><span class="flip-id">2.2.3</span><h3>防竞态/越权/重复提交、幂等与并发控制</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag">L2</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>关键业务（密码修改/绑卡/交易）应用侧未见显式幂等键或唯一约束防重；防重放只依赖请求方自生成的 <code>requestNo</code> 一次性标记（<code>CommonHeaderHandleInterceptor.java:50-56</code>），更换 <code>requestNo</code> 即可规避（旧 ATK-03）；<code>biz_logic</code> 的 16 项清单（高风险 10 项）未见逐项关闭结论。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>判定矩阵记“符合”。本次报告未在 §2.4 展开该条的新证据；复核说明中的整改核对项也没有逐项对应到 2.2.3，判定证据应以 <code>judgment</code>/<code>overrides</code> 为准。旧红队清单中的 ATK-03（自生成 <code>requestNo</code> 绕过防重放）本次未再单列。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>旧 ATK-03 不再单列，不等于“重放风险消失”——新 ATK-01 仍写明签名串没有服务端时间戳/nonce 约束、合法签名可跨请求重放。该风险归在 <code>2.2.1</code>（仍不符合）与签名新鲜度问题下，读 2.2.3 的“符合”时不要把它理解为重放防护已经完全闭环。</p>
+</article>
+
+<article class="flip-card" id="flip-2-3-2">
+<div class="flip-head"><div><span class="flip-id">2.3.2</span><h3>API 服务端授权、防 IDOR/批量拉取</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag">L1</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>POST <code>/restful/midware/**</code> 未挂 <code>@ControllerToken</code>，路径末段直接作为中台功能号、请求体原样透传（<code>RestfulController.java:46-57</code>），可匿名调用中台任意功能；另有 <code>identity_flow</code> 21 处身份字段未见绑定候选。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明把“匿名透传接口”列为已核实整改项；新 §2.7.1 写明上次审计缺口中的 <code>/restful/midware/**</code> 匿名透传已消除；鉴权覆盖中“匿名且透传”从 1 降为 0（透传型接口仍有 6 个，但不再匿名）。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>仍有 38 个匿名接口（未关闭 1 个），其对外可达性没有网关证据（<code>gateway.json</code> 0 条）；<code>identity_flow</code> 未绑定候选由 21 升至 25 条，仍需逐条人工确认。接口授权问题的整体面收敛，但没有全部消失。</p>
+</article>
+
+<article class="flip-card" id="flip-2-4-1">
+<div class="flip-head"><div><span class="flip-id">2.4.1</span><h3>口令不明文存储、传输加密、禁 GET 传敏感参数</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag tag-red">旧红线</span><span class="tag tag-amber">红队要求回写</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合（红线）</h4><p>登录 <code>dl</code>/<code>wxdl</code> 无失败计数与锁定（<code>UserServiceImpl.java:246</code>、<code>:1881</code>）；短信发送 <code>yzmfs</code> 无频控（<code>:324-336</code>，<code>isSendYzm</code> 存在但未被调用）；验证码核验 <code>yzmxy</code> 无尝试次数限制（<code>:348-377</code>）；网关侧无限流证据（0 条）。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明列出“登录锁定、短信频控、防枚举”均已核实到位。新 ATK-04 记载发送侧频控已上线：<code>yzmfs</code> 手机号 60s≤1 条、24h≤10 条，IP 24h≤50；<code>yzmxy</code> 仍无本地失败尝试上限，但风险被列为低并留在新 ATK-04。</p></div>
+</div>
+<p class="flip-caveat"><strong>待回写：</strong>新红队回写表把 2.4.1 标为“符合 → 需回写 overrides.json 后重新 judge”，且对应两条链：ATK-03（test 后门，2.8.4 已覆盖）与 ATK-04（核验侧无尝试上限）。在完成回写重判前，不应把该条视为最终闭环；不过当前正式判定矩阵仍记“符合”。</p>
+</article>
+
+<article class="flip-card" id="flip-2-5-1">
+<div class="flip-head"><div><span class="flip-id">2.5.1</span><h3>默认拒绝、最小权限、服务端判定</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag tag-amber">红队要求回写</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>接口默认需 token（<code>ValidateTokenAspect</code>）总体成立，但有两个无鉴权缺口：<code>/restful/midware/**</code>（<code>RestfulController.java:46</code> 无 <code>@ControllerToken</code>）与 <code>/sync/syncFundInfo</code>、<code>/sync/syncDictionary</code>（<code>SyncDataController.java:24</code>、<code>:30</code> 无鉴权注解且被 <code>H5SignatureFilter.java:62</code> 验签豁免）；匿名接口共 46 个，且无网关拦截证据。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明把“匿名透传接口、/sync 入口”列为已核实整改项；新 §2.7.1 写明二者已消除。鉴权覆盖从“接口 129 / 匿名 46 / 透传 2 / 匿名且透传 1”变为“接口 129 / 匿名 38 / 透传 6 / 匿名且透传 0”。</p></div>
+</div>
+<p class="flip-caveat"><strong>待回写：</strong>新红队 ATK-02（招行回调匿名直传）在回写表中把 2.5.1 标为“符合 → 需回写重新 judge”。同时，38 个匿名接口的对外可达性仍无网关证据，仍需部署侧补证；这条“符合”不能替代匿名入口的可达性判断。</p>
+</article>
+
+<article class="flip-card" id="flip-2-5-2">
+<div class="flip-head"><div><span class="flip-id">2.5.2</span><h3>垂直/水平越权防护、对象归属校验</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag">L1</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>token 上下文的 <code>custNo</code>/<code>custId</code> 绑定校验存在（<code>ValidateTokenAspect.java:117-149</code>），但多处归属比较被注释停用（<code>UserServiceImpl.java:1009</code>、<code>:1069</code>；<code>PasswordServiceImpl.java:90</code>），退化为只依赖中台 <code>bangFlag</code>；<code>identity_flow</code> 有 21 处未绑定候选待逐条确认。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明把“越权比对已激活”列为已核实整改项；新报告 §3.3 仍注明“未绑定仅表示未见 token/会话身份绑定或比对，须人工确认”。本次身份参数溯源为：方法 159 个、未绑定候选 25 个、有上下文但字段仍被用 20 个、已与上下文比对 23 个。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>未绑定候选从 21 升至 25 条，仍须逐条人工确认（本人操作携带 <code>custNo</code> 可能属正常业务，但需要留证）。本次报告没有为 2.5.2 列出逐项关闭清单；§3.3 仍注明这些未绑定候选须人工确认。</p>
+</article>
+
+<article class="flip-card" id="flip-2-7-2">
+<div class="flip-head"><div><span class="flip-id">2.7.2</span><h3>个人信息分类、加密/去标识化</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag tag-red">旧红线</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合（红线）</h4><p>个人信息保护措施部分存在（<code>DataMaskUtils</code> 脱敏 + <code>H5ResponseBodyAdvice</code> 响应加解密），但日志直接输出可还原身份的 token 明文（<code>TokenServiceImpl.java:159</code>、<code>UserServiceImpl.java:285</code>，<code>response_leak.json</code> LEAK-002/003）；匿名接口中 <code>certNo</code>/<code>mobile</code> 原样传下游 21 处未见绑定。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>新 §2.7.3 明确写明“上次审计的 token 全文日志 2 处已修复”；本次 <code>response_leak_scan</code> 泄露风险从 4 降到 2；同时 2.7.3 仍列有 2 处敏感日志并保持红线不符合。判定矩阵记 2.7.2 为“符合”。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>2.7.3 仍为红线不符合（残留 SM2 私钥 hex 日志与 SFTP 私钥文件路径日志）；<code>identity_flow</code> 未绑定候选 25 条仍需确认，匿名接口仍有 38 个。2.7.2 的“符合”不意味着日志与身份数据问题全部清除。</p>
+</article>
+</section>
+<section class="content-section" id="residual" data-title="仍未通过：红线 / 限期 / 待确认">
+<div class="section-heading"><div class="section-number">04</div><div><span class="section-kicker">STILL NON-COMPLIANT · 12 RULES</span><h2>仍未通过：6 条红线 + 6 条限期整改</h2><p>本次不符合项从 18 条收窄到 12 条，全部是上次已不符合的条款：6 条红线（P0）与 6 条非红线（P1）。另保留 3 条待人工确认与 10 条不适用。</p></div></div>
+<div class="callout danger"><strong>没有新增不符合，也没有新增红线。</strong> 本次 12 条不符合全部在旧报告中已经是不符合；红线从 8 条降至 6 条，减少的 <code>2.4.1</code> 与 <code>2.7.2</code> 已在上节说明。但剩余 6 条红线是不可豁免项，结论仍为“不通过”。</div>
+
+<h3 class="subheading" id="redlines">P0 · 6 条红线不符合（不可豁免）</h3>
+<div class="rule-list">
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.6.1</span><span class="rule-title">敏感数据加密、禁弱算法</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>AESUtil 仍使用 <code>Cipher.getInstance("AES")</code> 的默认 ECB 模式（<code>AESUtil.java:38</code>、<code>:94</code>）；密钥由硬编码常量经 SHA-256 派生，并保留 SHA1PRNG 旧派生兜底（<code>:24</code>、<code>:107-126</code>）；已用于业务响应字段加解密（<code>AbstractBaseService.java:258</code>）。ECB 下相同明文得到相同密文，密钥公开在源码中等同于明文传输。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次已因相同的 AESUtil 问题不符合；本次仍未整改（新 Bug BUG-01 标注“未整改”）。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.6.2</span><span class="rule-title">禁止硬编码密钥/口令/私钥</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span><span class="tag tag-amber">部分整改</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>已整改项：<code>sm2.req.private.key</code> 已改为 Jasypt <code>ENC()</code> 密文（<code>application.properties</code>）；<code>ftp.upload.password</code> 各环境 <code>ENC()</code>；Redis 口令改为 RSA 加密存储。残留项：<code>datasource.fcc.password</code> 在 sit/uat/gray/prod 四环境仍为明文（<code>application-sit.properties:16</code> 等）；<code>h5.post.aes.key</code> 仍为明文 16 位 hex（sit:92、uat:98、local:69）；<code>application-local.properties</code> 另含本地明文口令；git 历史 23 条凭据命中仍未净化（含旧签名 secret、SM2 私钥历史提交）；SM2 与 h5 AES 密钥未见轮换证据。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次是硬编码密钥常量、SM2 私钥明文入库（<code>application.properties:56</code>）并被日志完整输出、git 历史 23 条命中；本次 SM2 私钥与 ftp/Redis 口令已有加密整改，但配置明文、git 历史和密钥轮换仍未清。日志残留另见 2.7.3。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。新 BUG-02 与此条对应。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.6.5</span><span class="rule-title">TLS 1.2+ 与证书校验</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>出站通道仍有 31 处明文 http（<code>application-{prod,gray,uat,sit}.properties</code> 中台 <code>http://18.x:35001</code>、<code>UserInterceptor.java:45</code> http 跳转等）；FTP 为明文 ftp；Redis 未启用 TLS；jdbc 未启用 SSL。缓解因素：均为机构内网段、Redis 口令已 RSA 加密、Jasypt 启用；代码层没有强制 TLS 1.2+。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次按出站通道列了 8 个明文通道（中台 http、FTP/SFTP、Redis、jdbc、UserInterceptor 等）；本次按明文 http 命中记 31 处。两次计数口径不同（通道 vs 扫描命中），不能直接相减；两次均是不符合的红线。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.7.1</span><span class="rule-title">敏感数据范围与信任边界</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span><span class="tag tag-amber">部分收敛</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>信任边界已显著收敛（上次审计缺口已整改：<code>/restful/midware/**</code> 匿名透传、<code>/sync/*</code> 匿名触发均已消除，见 2.5.1），但仍有：38 个匿名接口对外可达性无网关证据（<code>gateway.json</code> 证据 0 条）不可判；<code>/zytoetrade/zhywtqyjgbc</code> 匿名且接收原始参数直传中台，验签依赖中台侧（<code>ZyToWechatContorller.java:24-27</code>），属源码外信任依赖；敏感数据（证件号/手机号）在匿名自助流程中原样入下游。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次的两个边界缺口是 <code>/restful/midware/**</code> 任意中台功能透传与 <code>/sync/*</code> 匿名触发，另有 46 个匿名接口无网关证据；本次前两项已消除，剩余 38 个匿名接口、招行回调匿名直传、敏感数据原样入下游，仍不符合。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.7.3</span><span class="rule-title">日志不记录明文口令/完整卡号/身份证号</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span><span class="tag tag-amber">部分整改</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>残留 2 处敏感日志：SM2 私钥 hex 完整写入 info 日志（<code>PwdEncryptUtils.java:144</code> 的 <code>generateKey</code>；本分支无生产调用方，为开发测试工具方法，但方法随 fsp-core 生产构件发布）；SFTP 私钥文件路径完整入日志（<code>SFTPUtils.java:137</code>）。上次审计的 token 全文日志 2 处已修复。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次有 4 处敏感凭据/令牌日志：SM2 私钥、SFTP 私钥信息、token 全文 2 处（<code>response_leak.json</code> LEAK-001~004）。本次 token 全文日志已修复；仍残留 SM2 私钥与 SFTP 路径 2 处（<code>response_leak_scan</code> 命中 4→2）。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。新 BUG-04、BUG-05 与此条对应。</p>
+</div>
+</details>
+
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.8.4</span><span class="rule-title">无调试代码/后门/逻辑炸弹/外链</span><span class="rule-tags"><span class="tag tag-red">红线</span><span class="tag">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>生产构件内仍保留 3 处测试直通后门路径：<code>requestNo=88888888</code> + <code>h5Test=1</code> 时免短信核验进入改密流程——重置登录密码 <code>PasswordServiceImpl.java:68</code>、修改交易密码 <code>UserServiceImpl.java:1175</code>、手机号换密 <code>UserServiceImpl.java:2194</code>；另有 h5Test 测试数据分支约 56 处（<code>exposure.json</code>）。当前五环境 sit/uat/gray/prod/local 的 h5Test 均为 0（开关级缓解有效），但后门代码仍随生产包发布，误配置/环境串配即成改密绕过后门。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次也是 3 处（<code>PasswordServiceImpl.java:70-118</code>、<code>UserServiceImpl.java:1047</code>、<code>:2016</code>），h5Test 分支 55 处；上次报告正文提到生产 h5Test=0，红队检查到 sit/uat/gray/prod 均为 0；本次五环境（含新增 local）均为 0。行号与位置有变更，风险未消除。</p>
+<p class="rule-note">处理要求：上线前必须修复（P0）；规范 6.2 不可豁免。新 ATK-03（P2）、exposure_scan 测试开关分支 55→56 与此条对应。</p>
+</div>
+</details>
+</div>
+
+<h3 class="subheading" id="p1">P1 · 6 条非红线不符合（限期整改）</h3>
+<div class="rule-list">
+<details class="rule-item" open>
+<summary><span class="rule-clause">2.2.1</span><span class="rule-title">关键业务参数服务端完整性校验</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">high</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>H5 验签密钥仍直接取自调用方可控的 <code>tradeMode</code> 头（<code>SignatureUtil.java:114-116</code>，<code>getH5Secret</code> 原样返回），攻击者可按相同算法自签（POST 签名串仅含其已知 body、GET 仅含其自填头，<code>SignatureUtil.java:37-51</code>）；签名串无服务端时间戳/nonce 约束；验签异常分支 fail-open（仅记日志后以空串比较）。缓解已落实：<code>sigVersion</code> v1（HmacSHA1）在过滤器硬拒绝（<code>H5SignatureFilter.java:120</code>、<code>:156</code>），且 token（<code>ValidateTokenAspect</code>）仍为第二道门禁。签名作为完整性/防伪层仍可被合法构造，未达规范要求的密钥管理强度。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次已因 H5 验签机制问题不符合（密钥取 tradeMode、签名串仅含 body/自填头、算法可由 sigVersion 降级、无时间戳/nonce、requestNo 自生成）。本次 v1 HmacSHA1 已硬拒绝、token 第二道门禁保留；密钥来源、签名串新鲜度与异常 fail-open 仍在。新 ATK-01 对应此条。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，high。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.3.1</span><span class="rule-title">安全响应头与 CORS 策略</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">medium</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>4 处 <code>@CrossOrigin</code> 未限定 origin：<code>ZyToWechatContorller.java:25</code>、<code>UserController.java:367</code>、<code>:380</code>、<code>:392</code>；<code>server.error.include-stacktrace=never</code> 已配置，未见 CSP/HSTS/X-Frame-Options 等其他安全响应头配置。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次同样是 4 处未限定 origin、未见其他安全响应头；本次 <code>@CrossOrigin</code> 的 4 处也进入新 BUG-06。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，medium。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.3.3</span><span class="rule-title">文件上传白名单/路径穿越防护</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong><code>/user/sfzUpload</code> 无扩展名/大小/MIME 白名单（<code>UserServiceImpl.java:1529-1546</code> 仅判空后 <code>uploadFileToFtp</code>）；该接口挂 <code>@ControllerToken</code>（缓解：需有效会话）且被验签豁免（<code>H5SignatureFilter.java:60</code>）；mapper/pom 的路径初筛命中经核为误报。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次同样缺少扩展名/大小/MIME 白名单（当时行号为 <code>UserServiceImpl.java:1404-1424</code>，并注明被验签豁免）；本次新增注明“挂 @ControllerToken，需有效会话”这一缓解，但缺口仍在。新 BUG-07 与此条对应。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，high。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.8.3</span><span class="rule-title">并发同步、异常不暴露堆栈</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">medium</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong><code>Exceptions.java:34</code> 异常信息疑似直接返回；<code>bug_scan.json</code> 检出异常吞噬候选若干项未见统一处置；缓解：<code>server.error.include-stacktrace=never</code>（<code>application.properties:29</code>）+ 全局异常统一 <code>WeChatBizException</code> 错误码。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>两次均不符合；上次写明异常吞噬 8 项、链式判空候选 291 项，本次变为异常吞噬 9 项、链式 304 项，并补充了全局异常 <code>WeChatBizException</code> 的缓解。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，medium。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.10.1</span><span class="rule-title">SBOM、漏洞组件不引入、及时升级</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">high</span><span class="tag">L1</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>log4j 2.25.3（<code>pom.xml:48</code>）：log4j-core 4 个 MEDIUM CVE（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CVE-2026-49844，修复 2.25.5/2.26.1）；本分支新增 jasypt-spring-boot 3.0.5 引入 1 个 LOW（CVE-2026-9370）。均未升级。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次已记录同样 5 个 log4j MEDIUM CVE，本次仍未升级，并新增本分支引入的 jasypt-spring-boot LOW。stack 中仍有 41 个未解析版本，传递依赖未解析。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，high。新 BUG-03 与此条对应。</p>
+</div>
+</details>
+
+<details class="rule-item">
+<summary><span class="rule-clause">2.10.3</span><span class="rule-title">自动化漏洞比对与静态分析、外包源码后门审查</span><span class="rule-tags"><span class="tag tag-red">不符合</span><span class="tag tag-other">medium</span><span class="tag">L2</span></span></summary>
+<div class="rule-body">
+<p class="rule-reason"><strong>本次判定理由：</strong>本次已执行 OSV 漏洞比对与静态规则扫描，但仓库内未见常态化自动化漏洞比对/静态分析 CI 配置，持续性要求无法由代码证实。</p>
+<p class="rule-compare"><strong>与上次相比：</strong>上次理由相同（“本次已执行 OSV 与静态规则扫描，但未见持续配置”）；本次依然无法由代码证实常态化机制。</p>
+<p class="rule-note">处理要求：限期整改并复测（P1）；非红线，medium。</p>
+</div>
+</details>
+</div>
+
+<h3 class="subheading" id="pending">3 条待人工确认：不参与“通过”判定</h3>
+<div class="table-wrap">
+<table class="data-table" aria-label="待人工确认条款">
+<thead><tr><th scope="col">规则</th><th scope="col">要求</th><th scope="col">当前</th><th scope="col">自动化</th></tr></thead>
+<tbody>
+<tr><td><code>2.7.4</code></td><td>高风险场景事前 PIA、代码落实措施</td><td>待人工确认</td><td>MANUAL</td></tr>
+<tr><td><code>2.9.1</code></td><td>安全事件日志可追溯、留存≥6个月</td><td>待人工确认</td><td>SEMI</td></tr>
+<tr><td><code>2.9.2</code></td><td>日志集中防篡改、异常监测告警</td><td>待人工确认</td><td>MANUAL</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">两次均为同 3 条；待人工确认 3、未执行 0。未形成结论的条款不参与“通过”判定，须补采证据后重跑 judge；在此之前不得对外宣称通过。</p>
+
+<h3 class="subheading" id="na">10 条不适用：两次没变</h3>
+<details class="reason-box">
+<summary>展开 10 条不适用理由（两次相同）</summary>
+<div class="reason-body">
+<ul class="clean-list">
+<li><strong>2.1.2 校验前只解码/转义一次：</strong>纯 JSON BFF 接口，无 HTML/模板/URL 多层解码场景，不存在校验前多次解码的输入链。</li>
+<li><strong>2.1.3 输出编码按上下文、最后一步执行：</strong>系统无 HTML 输出（响应全部为 JSON），不存在按上下文输出编码的场景；无模板渲染。</li>
+<li><strong>2.4.2 特权账号 MFA、失败锁定告警：</strong>本系统为面向个人客户的 H5 自助服务，无特权账号/运维管理台体系；登录失败锁定在 2.4.1 判定中已覆盖。</li>
+<li><strong>2.4.4 JWT 签名/有效期/签发者校验、禁 none：</strong>系统未使用 JWT，会话凭证为服务端 Redis 不透明 token（<code>TokenServiceImpl.java:82-101</code>），JWT 签名算法/iss/none 校验要求无适用对象。</li>
+<li><strong>2.6.4 商密算法 SM2/3/4 与密评条件：</strong>传输加密已采用国密 SM2（请求/响应体加解密，<code>PwdEncryptUtils.java:1-106</code> + BouncyCastle sm2p256v1），不涉及 SM3 摘要/SM4 对称使用场景；本次审计范围未收到密评项目书对算法套件的强制要求声明。</li>
+<li><strong>2.8.1 制定并遵循代码编写安全规范：</strong>流程性要求（制定并遵循规范文档），代码审查产物无法判定制度存在性与执行记录，须由制度文档审查覆盖。</li>
+<li><strong>2.8.2 资源使用安全、C/C++ 禁不安全函数：</strong>项目无 C/C++ 源码（技术栈全为 Java 17/Maven，<code>stack.json</code>）；Java 资源使用安全在 2.8.3 与 bug_scan 候选清单中承接。</li>
+<li><strong>2.11.1 C/C++ 缓冲区溢出等排查：</strong>项目无 C/C++ 源码（<code>stack.json</code> 技术栈为 Java 17/Node 无 C 系代码）。</li>
+<li><strong>2.11.3 C# 源码漏洞测试（GB/T 34946）：</strong>项目无 C# 源码（<code>stack.json</code> 技术栈为 Java 17）。</li>
+<li><strong>2.11.4 网银/移动金融客户端源码审计与 SDK 防护：</strong>本项目为服务端基金 H5 BFF（etrade 对接中台），不含网银/移动金融客户端源码与 SDK 防护对象。</li>
+</ul>
+</div>
+</details>
+</section>
+<section class="content-section" id="chains" data-title="攻击链演变：6 → 4">
+<div class="section-heading"><div class="section-number">05</div><div><span class="section-kicker">ATTACK CHAINS · 6 → 4</span><h2>攻击链演变：旧匿名透传消除，H5 验签成为最优先</h2><p>新报告采信 4 条（已证实 1 / 待验证 3），比上次少 2 条。上次最优先是匿名 <code>/restful/midware/**</code> 任意中台功能号 + 原始请求体透传；本次最优先是 H5 验签密钥仍取调用方自填头。</p></div></div>
+
+<div class="callout neutral"><strong>先看最优先项的变化。</strong> 上次：ATK-01 匿名接口 <code>/restful/midware/**</code>：任意中台功能号 + 原始请求体透传（高 / 低 / 已证实）。本次：ATK-01 H5 验签密钥仍取调用方自填头：签名层可被合法构造（中 / 低 / 已证实）。旧匿名透传与 <code>/sync</code> 匿名触发已被新报告确认消除（§2.7.1）；H5 验签、test 直通后门与短信核验链路仍然存在，另新列出招行回调匿名直传。</div>
+
+<h3 class="subheading">上次 6 条 → 本次 4 条：对应关系</h3>
+<div class="table-wrap">
+<table class="data-table map-table" aria-label="旧攻击链与本次攻击链对应关系">
+<thead><tr><th scope="col">上次（旧报告）</th><th scope="col">上次评级</th><th scope="col">本次对应</th><th scope="col">本次评级</th><th scope="col">变化依据（按新报告）</th></tr></thead>
+<tbody>
+<tr><td>ATK-01 匿名接口 <code>/restful/midware/**</code>：任意中台功能号 + 原始请求体透传</td><td>高 / 低 / 已证实</td><td><strong>已消除</strong></td><td>—</td><td>§2.7.1 写明匿名透传已消除；鉴权覆盖“匿名且透传”1→0；本次攻击链清单不再包含。</td></tr>
+<tr><td>ATK-02 H5 验签机制可自签伪造：密钥=tradeMode 头，算法可降级，签名串由调用方全控</td><td>高 / 低 / 已证实</td><td><strong>新 ATK-01（残留）</strong></td><td>中 / 低 / 已证实</td><td>密钥仍取自 <code>tradeMode</code> 头；v1 HmacSHA1 已硬拒绝、token 第二道门禁保留；影响 高→中。</td></tr>
+<tr><td>ATK-03 防重放标记可由攻击者自生成请求号绕过</td><td>高 / 低 / 已证实</td><td><strong>新 ATK-01 的重放表述</strong></td><td>中 / 低 / 已证实</td><td>旧链不再单列；新 ATK-01 仍写明签名串无服务端时间戳/nonce，合法签名可跨请求重放。</td></tr>
+<tr><td>ATK-05 test 直通后门：requestNo=88888888 + h5Test=1 时绕过短信核验改密</td><td>高 / 中 / 待验证</td><td><strong>新 ATK-03（残留）</strong></td><td>高 / 中 / 待验证</td><td>3 处仍在（<code>PasswordServiceImpl.java:68</code>、<code>UserServiceImpl.java:1175</code>、<code>:2194</code>）；h5Test 分支 55→约 56；五环境 h5Test=0。</td></tr>
+<tr><td>ATK-04 短信验证码链路可被批量轰炸/撞码（频控缺位）</td><td>中 / 低 / 待验证</td><td><strong>新 ATK-04（收窄）</strong></td><td>低 / 中 / 待验证</td><td>发送侧频控已落地（<code>yzmfs</code>：手机号 60s≤1、24h≤10，IP 24h≤50）；残留为核验侧无本地尝试上限。</td></tr>
+<tr><td>ATK-06 匿名内部同步触发口 <code>/sync/*</code>（同步 DoS/脏数据）</td><td>中 / 低 / 待验证</td><td><strong>已消除</strong></td><td>—</td><td>§2.7.1 写明 <code>/sync/*</code> 匿名触发已消除；本次攻击链清单不再包含。</td></tr>
+<tr><td>—（旧清单无）</td><td>—</td><td><strong>新 ATK-02（新列出）</strong></td><td>中 / 中 / 待验证</td><td>招行回调 <code>/zytoetrade/zhywtqyjgbc</code>：匿名 + 原始参数直传中台 + 信任中台验签。</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">新报告没有给出“旧链→新链”的官方映射表；上表是按条款、代码位置、评级与报告 §2.7.1 的整改表述整理。旧 ATK-02 与 ATK-03 在新 ATK-01 中都有残留表述，因此把旧 ATK-03 单独映射为“重放表述”而不是“完全消除”。</p>
+
+<h3 class="subheading">本次 4 条采信攻击链</h3>
+<div class="chain-list">
+<article class="chain-card p1">
+<div class="chain-head"><span class="tag tag-red">P1 · 最优先</span><h3>ATK-01 H5 验签密钥仍取调用方自填头：签名层可被合法构造</h3></div>
+<div class="chain-meta"><span class="tag">影响 中</span><span class="tag">难度 低</span><span class="tag tag-red">已证实</span><span class="tag">对应 2.2.1、2.6.2（均不符合）</span></div>
+<p><strong>目标与前置：</strong>绕过 <code>H5SignatureFilter</code> 对非白名单接口的签名校验，为任意请求自产合法签名（叠加已持有/窃取的 token 形成完整调用通道）；前置为可访问服务端口，或已持有任一有效 token。</p>
+<p><strong>路径与证据：</strong>验签密钥直接取自请求头 <code>tradeMode</code>：<code>getH5Secret(tradeMode){ return tradeMode; }</code>（<code>SignatureUtil.java:114-116</code>）；待签名串 GET 仅 6 个调用方自填头、POST 仅 method+body（<code>:37-51</code>）；签名串无服务端时间戳/nonce，ts 由调用方自填（<code>H5SignatureFilter.java:120</code>）；验签异常分支仅记日志、以空串继续比较（fail-open，<code>:128</code>）。缓解已存在：v1（HmacSHA1）硬拒绝（<code>:120</code>、<code>:156</code>）、token 为第二道门禁、登录/短信链有频控锁定。</p>
+<p class="chain-note blue"><strong>回写关系：</strong>对 2.2.1、2.6.2 均为“不符合”，判定已覆盖；攻击链作为利用路径补充进整改说明。</p>
+<p class="chain-fix"><strong>修复：</strong>密钥改为服务端按渠道分配的高熵密钥（配置/KMS），禁止取自请求参数；签名串纳入服务端可信时间戳与一次性 nonce；固定 HmacSHA256；异常分支直接 401 终止。</p>
+</article>
+
+<article class="chain-card p2">
+<div class="chain-head"><span class="tag tag-amber">P2</span><h3>ATK-03 test 直通后门：requestNo=88888888 + h5Test=1 时免短信核验改密（3 处残留）</h3></div>
+<div class="chain-meta"><span class="tag">影响 高</span><span class="tag">难度 中</span><span class="tag tag-amber">待验证</span><span class="tag">对应 2.8.4 不符合、2.4.1 符合</span></div>
+<p><strong>目标与前置：</strong>在 <code>h5Test</code> 被置 1（环境串配/误发布）后，免短信验证码进入改密流程；当前五环境 sit/uat/gray/prod/local 的 h5Test 均为 0，属开关级缓解。</p>
+<p><strong>路径与证据：</strong>重置登录密码：<code>requestNo==88888888</code> 且 <code>h5Test==1</code> 时跳过短信核验（<code>PasswordServiceImpl.java:68</code>）；修改交易密码同型后门（<code>UserServiceImpl.java:1175</code>）；手机号换密同型（<code>:2194</code>）。h5Test 测试数据分支约 56 处（<code>exposure.json</code>），代码随生产包发布。</p>
+<p class="chain-note"><strong>回写关系：</strong>对 2.8.4（不符合）已覆盖；对 2.4.1（符合）<strong>需回写 overrides.json 后重新 judge</strong>。2.4.1 同时是上节“转为符合”的条款之一。</p>
+<p class="chain-fix"><strong>修复：</strong>删除 88888888 直通分支与 h5Test 测试数据分支，挡板移到独立测试模块/Profile 且不进生产 artifact；对生产构件做关键词卡点扫描（88888888/h5Test/挡板）。</p>
+</article>
+
+<article class="chain-card p2">
+<div class="chain-head"><span class="tag tag-amber">P3</span><h3>ATK-02 招行回调 /zytoetrade/zhywtqyjgbc：匿名 + 原始参数直传 + 信任中台验签</h3></div>
+<div class="chain-meta"><span class="tag">影响 中</span><span class="tag">难度 中</span><span class="tag tag-amber">待验证</span><span class="tag">对应 2.5.1 符合、2.7.1 不符合、2.3.1 不符合</span></div>
+<p><strong>目标与前置：</strong>伪造或重放回调报文（账户业务登记结果回写），篡改客户业务登记状态；前置是服务端口对该来源可达（<code>gateway.json</code> 证据 0 条，不可判），以及中台/招行验签策略细节不可见。</p>
+<p><strong>路径与证据：</strong><code>@RequestBody String param</code> 原样接收、未解析校验直接调 <code>userService.zhywtqyjgbc</code> 转中台；<code>@CrossOrigin</code> 未限定 origin（<code>ZyToWechatContorller.java:24</code>）；该接口被排除在来源 IP 白名单外（注释：招行回调豁免，验签在中台侧；<code>WebConfig.java:74</code>）；鉴权覆盖分析标记匿名 + 原始参数（透传/代理型）。（<code>.audit/auth_coverage.json</code>）</p>
+<p class="chain-note"><strong>回写关系：</strong>对 2.7.1、2.3.1（均不符合）已覆盖；对 2.5.1（符合）<strong>需回写 overrides.json 后重新 judge</strong>。这是新报告回写表中三条待回写关系之一。</p>
+<p class="chain-fix"><strong>修复：</strong>回调接口增加服务端验签（证书/共享密钥）或 IP+签名双重校验；报文解析后按 schema 校验；<code>@CrossOrigin</code> 限定 origin 白名单。同时向中台/运维侧索取回调验签策略与网关路由证据。</p>
+</article>
+
+<article class="chain-card p2">
+<div class="chain-head"><span class="tag tag-amber">P4</span><h3>ATK-04 验证码核验侧无本地尝试上限（发送侧频控已限制撞码空间）</h3></div>
+<div class="chain-meta"><span class="tag">影响 低</span><span class="tag">难度 中</span><span class="tag tag-amber">待验证</span><span class="tag">对应 2.4.1 符合</span></div>
+<p><strong>目标与前置：</strong>对已发送的验证码进行离线/在线穷举，绕过短信核验完成改密/换绑；前置是攻击者已获取某手机号的一段验证码发送窗口（<code>yzmfs</code> 频控：24h≤10 条/号、IP 24h≤50）。</p>
+<p><strong>路径与证据：</strong><code>yzmxy</code> 核验方法体内无本地失败次数限制/锁定，仅把校验交给中台并核对场景白名单（<code>UserServiceImpl.java:454</code>）；发送侧频控已落地（手机号 60s≤1、24h≤10，IP 24h≤50，<code>:439</code>），撞码尝试次数被间接限制；实际风险还取决于中台侧是否另有尝试限制（不可见）。</p>
+<p class="chain-note"><strong>回写关系：</strong>对 2.4.1（符合）<strong>需回写 overrides.json 后重新 judge</strong>。2.4.1 因此有两条待回写攻击链（ATK-03、ATK-04）。</p>
+<p class="chain-fix"><strong>修复：</strong><code>yzmxy</code> 增加按 <code>requestNo</code> 本地失败计数（3 次即作废该验证码），并确认中台侧是否有同等限制（留证据）。</p>
+</article>
+</div>
+
+<h3 class="subheading" id="writeback">回写关系：3 条“符合”仍在等重新 judge</h3>
+<p class="lead-note">红队不产生新的合规判定；结论仍以判定矩阵为准。已证实的攻击链及需修正的“符合/不适用”条目应回写 <code>overrides.json</code> 并重新 judge。新报告的边界声明如此，本页也照此呈现：<strong>下表“需回写”的条款，在本页仍按当前正式判定矩阵显示为“符合”</strong>。</p>
+<div class="table-wrap">
+<table class="data-table" aria-label="本次红队与合规判定的回写关系">
+<thead><tr><th scope="col">攻击链</th><th scope="col">条款</th><th scope="col">当前判定</th><th scope="col">处理</th></tr></thead>
+<tbody>
+<tr><td>ATK-01</td><td><code>2.2.1</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr><td>ATK-01</td><td><code>2.6.2</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr><td>ATK-03</td><td><code>2.8.4</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr class="row-warn"><td>ATK-03</td><td><code>2.4.1</code></td><td><strong>符合</strong></td><td><strong>需按本攻击链证据回写 overrides.json 后重新 judge</strong></td></tr>
+<tr class="row-warn"><td>ATK-02</td><td><code>2.5.1</code></td><td><strong>符合</strong></td><td><strong>需按本攻击链证据回写 overrides.json 后重新 judge</strong></td></tr>
+<tr><td>ATK-02</td><td><code>2.7.1</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr><td>ATK-02</td><td><code>2.3.1</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr class="row-warn"><td>ATK-04</td><td><code>2.4.1</code></td><td><strong>符合</strong></td><td><strong>需按本攻击链证据回写 overrides.json 后重新 judge</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">因此 <code>2.4.1</code>、<code>2.5.1</code> 的“转为符合”带有条件：当前正式判定记“符合”，但红队回写证据要求重新 judge。若回写后改判，应以第三次 judge 的结果为准；本页不擅自变更。上次红队回写表另有 <code>2.1.1</code>（符合）与 <code>2.4.2</code>（不适用）两项；本次报告中这两条仍分别为符合/不适用，新报告未说明上次回写是否完成，本页不推断。</p>
+</section>
+<section class="content-section" id="bugs" data-title="代码级 Bug：6 → 7">
+<div class="section-heading"><div class="section-number">06</div><div><span class="section-kicker">CODE-LEVEL BUGS · 6 → 7</span><h2>代码级 Bug：6 → 7，新增集中在配置与供应链</h2><p>代码级 Bug 是实现缺陷，报告明确它不直接产生三态判定；它与规范不符合项、攻击链一起进入整改优先序。本次 7 个 Bug 均为“已证实”。</p></div></div>
+
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="旧版与新版代码级 Bug 对照">
+<thead><tr><th scope="col">上次 Bug</th><th scope="col">上次问题（摘要）</th><th scope="col">本次对应</th><th scope="col">依据 / 说明</th></tr></thead>
+<tbody>
+<tr><td>BUG-01</td><td>AESUtil 默认 ECB + 硬编码密钥常量 + SHA1PRNG 旧派生</td><td><strong>BUG-01（未整改）</strong></td><td>新 §3.6 BUG-01 标注“未整改”，并补充使用点 <code>AbstractBaseService.java:258</code></td></tr>
+<tr><td>BUG-02</td><td>PwdEncryptUtils：SM2 私钥明文入库且被日志完整输出</td><td><strong>存储已加密；日志残留为 BUG-04</strong></td><td>复核说明“SM2 私钥加密存储”核实到位；新 §3.6 BUG-04 只列日志输出</td></tr>
+<tr><td>BUG-03</td><td>TokenServiceImpl：token 明文与 SFTP 私钥信息写入日志</td><td><strong>token 日志已修复；SFTP 路径残留为 BUG-05</strong></td><td>新 §2.7.3 写明“上次审计的 token 全文日志 2 处已修复”；新 §3.6 BUG-05</td></tr>
+<tr><td>BUG-04</td><td>UserServiceImpl：越权防护的 custNo/bangFlag 比对被注释停用</td><td><strong>已修复（无对应）</strong></td><td>复核说明“越权比对已激活”核实到位</td></tr>
+<tr><td>BUG-05</td><td>UserController @CrossOrigin 未限定 origin（等价任意来源）</td><td><strong>BUG-06（4 处）</strong></td><td>新 §3.6 BUG-06：<code>UserController.java:367</code>、<code>:380</code>、<code>:392</code> + <code>ZyToWechatContorller.java:25</code></td></tr>
+<tr><td>BUG-06</td><td>SignatureUtil：MAC 实例 ThreadLocal 缓存永不回收</td><td><strong>新清单未列</strong></td><td>本次报告没有单独说明其处置；不能仅凭“未列出”断言已修复</td></tr>
+<tr><td>—</td><td>新编号：明文数据库口令 / h5 AES 密钥 / git 历史凭据</td><td><strong>BUG-02</strong></td><td>新 §3.6；旧 §2.6.2 已记录相关残留，但旧 Bug 清单未单列</td></tr>
+<tr><td>—</td><td>新编号：log4j 5 个 MEDIUM 未升级 + jasypt-spring-boot 1 个 LOW</td><td><strong>BUG-03</strong></td><td>新 §3.6；旧 §2.10.1 已记录 log4j 5 个 MEDIUM，本次新增 jasypt LOW</td></tr>
+<tr><td>—</td><td>新编号：<code>/user/sfzUpload</code> 无扩展名/大小/MIME 白名单</td><td><strong>BUG-07</strong></td><td>新 §3.6；旧 §2.3.3 已有同一上传缺口，本次按 Bug 编号列出</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">新旧 Bug 编号不保证同号同义（例如旧 BUG-02 是 SM2 私钥日志，新 BUG-02 是明文配置），因此不要直接按编号对比，需看位置与问题。</p>
+
+<h3 class="subheading">本次 7 个代码级 Bug（均“已证实”）</h3>
+<div class="bug-list">
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-01</span><h3>加密/凭据 · AES 默认 ECB + 硬编码密钥 + SHA1PRNG 旧派生</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>fsp-core/src/main/java/com/ect/fsp/core/utils/secret/AESUtil.java:38</code></p>
+<p><strong>问题：</strong><code>:24</code> 硬编码 32 位密钥常量 <code>encodeRules</code>；<code>:38/:94</code> <code>Cipher.getInstance("AES")</code> 未指定模式即 ECB/PKCS5Padding，相同明文产生相同密文；<code>:107-126</code> 用 SHA-256(常量) 派生密钥并保留 SHA1PRNG 兜底。业务响应字段加解密仍在使用（<code>AbstractBaseService.java:258</code>）。</p>
+<p><strong>触发条件：</strong>任意调用 <code>AESEncode</code>/<code>AESDecode</code> 的接口；密钥公开于源码。</p>
+<div class="bug-fix"><strong>修复：</strong>改 AES/GCM（随机 96bit IV）或 AES/CBC + 随机 IV + HMAC；密钥移出源码，走 KMS/配置注入并立即轮换。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-02</span><h3>加密/凭据 · 数据源口令与 H5 AES 密钥仍为明文</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-web/src/main/resources/application-sit.properties:92</code></p>
+<p><strong>问题：</strong><code>h5.post.aes.key</code> 为明文 16 位 hex（sit:92、uat:98、local:69）；<code>datasource.fcc.password</code> 在 sit:16/uat/gray/prod 仍为明文口令；<code>application-local.properties</code> 另含本地明文口令；git 历史 23 条凭据命中仍未净化。</p>
+<p><strong>触发条件：</strong>任何仓库读权限/日志/备份路径。</p>
+<div class="bug-fix"><strong>修复：</strong>全部改 Jasypt <code>ENC()</code>/KMS 注入；轮换 DB 口令、h5 AES 密钥与 SM2 密钥对（历史泄露者必换）；git 历史凭据 purge 或接受风险留痕。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-03</span><h3>第三方组件 · log4j 5 个 MEDIUM + 新引入 jasypt 1 个 LOW 未升级</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>pom.xml:48</code></p>
+<p><strong>问题：</strong>parent pom 统一 <code>log4j.version=2.25.3</code>；log4j-core 4 个 MEDIUM（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CVE-2026-49844，修复 2.25.5/2.26.1）；本分支新增依赖 jasypt-spring-boot 3.0.5 引入 1 个 LOW（CVE-2026-9370）。</p>
+<p><strong>触发条件：</strong>对应 CVE 触发条件（TLS 校验绕过、日志注入、桥接丢事件、XmlLayout 丢事件、MapMessage 编码等）。</p>
+<div class="bug-fix"><strong>修复：</strong>升级 log4j 至 2.26.1（api+core 同步）、jasypt-spring-boot 至修复版本；升级后回归日志/异步 Appender 行为。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-04</span><h3>敏感信息日志 · SM2 私钥 hex 完整写入 info 日志</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>fsp-core/src/main/java/com/ect/fsp/core/utils/PwdEncryptUtils.java:144</code></p>
+<p><strong>问题：</strong><code>generateKey</code> 内 <code>log.info</code> 打印 <code>privateKeyHex</code> 全文；本分支已无生产调用方（仅测试/开发使用），属残留工具方法，但方法随 fsp-core 生产构件发布，一旦被调用即私钥落日志。</p>
+<p><strong>触发条件：</strong>任何调用该方法的路径 + 日志采集/运维查看。</p>
+<div class="bug-fix"><strong>修复：</strong>删除日志输出或改为仅打印密钥摘要指纹；将该工具方法移出 fsp-core 主构件。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-05</span><h3>敏感信息日志 · SFTP 私钥文件路径完整入日志</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:137</code></p>
+<p><strong>问题：</strong><code>login()</code> 中 <code>log.info</code> 打印私钥文件完整路径（<code>privateKey</code> 变量），暴露密钥文件位置信息。</p>
+<p><strong>触发条件：</strong>任何日志读取路径。</p>
+<div class="bug-fix"><strong>修复：</strong>只打印掩码（最后 3 位）或不打印。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-06</span><h3>配置/默认值 · @CrossOrigin 未限定 origin（4 处）</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/controller/UserController.java:367</code></p>
+<p><strong>问题：</strong>4 处裸 <code>@CrossOrigin</code>，无 <code>allowedOrigins</code>：<code>UserController.java:367</code>、<code>:380</code>、<code>:392</code> 与 <code>ZyToWechatContorller.java:25</code>；任意站点浏览器可跨域调用（这些接口仍需 token/匿名自助，风险有限但暴露 CORS 裸奔面）。</p>
+<p><strong>触发条件：</strong>第三方页面发起跨域请求。</p>
+<div class="bug-fix"><strong>修复：</strong>显式 <code>allowedOrigins</code> 业务域名白名单，或统一由网关 CORS 策略管理。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-07</span><h3>输入校验 · /user/sfzUpload 上传无扩展名/大小/MIME 白名单</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:1529</code></p>
+<p><strong>问题：</strong><code>sfzUpload</code> 仅判空即 <code>uploadFileToFtp</code>，无文件类型/大小/Content-Type 校验；缓解：接口挂 <code>@ControllerToken</code>（需有效会话），且被验签豁免（<code>H5SignatureFilter.java:60</code>）。</p>
+<p><strong>触发条件：</strong>已登录会话上传任意类型文件。</p>
+<div class="bug-fix"><strong>修复：</strong>白名单扩展名（jpg/png/jpeg）+ 大小上限 + 魔数校验；FTP 模板名服务端生成（现状已生成 <code>ftpName</code> 则确认不可控）。</div>
+</article>
+</div>
+
+<details class="reason-box">
+<summary>展开：上次 6 个代码级 Bug 清单（旧报告 §3.6）</summary>
+<div class="reason-body">
+<div class="table-wrap"><table class="data-table" aria-label="上次代码级 Bug">
+<thead><tr><th scope="col">ID</th><th scope="col">类型</th><th scope="col">位置</th><th scope="col">问题（摘要）</th></tr></thead>
+<tbody>
+<tr><td>BUG-01</td><td>加密/凭据</td><td><code>AESUtil.java:38</code></td><td>AES 默认 ECB + 硬编码密钥常量 + SHA1PRNG 旧派生</td></tr>
+<tr><td>BUG-02</td><td>加密/凭据</td><td><code>PwdEncryptUtils.java:144</code></td><td>SM2 请求私钥明文入库且被日志完整输出</td></tr>
+<tr><td>BUG-03</td><td>输入校验</td><td><code>TokenServiceImpl.java:159</code></td><td>token 明文与 SFTP 私钥信息写入应用日志</td></tr>
+<tr><td>BUG-04</td><td>认证/权限逻辑</td><td><code>UserServiceImpl.java:1069</code></td><td>越权防护的 <code>custNo</code>/<code>bangFlag</code> 比对被整行注释停用</td></tr>
+<tr><td>BUG-05</td><td>配置/默认值</td><td><code>UserController.java:380</code></td><td><code>@CrossOrigin</code> 未限定 origin（等价任意来源）</td></tr>
+<tr><td>BUG-06</td><td>并发/线程安全</td><td><code>SignatureUtil.java:26</code></td><td>MAC 实例 ThreadLocal 缓存永不回收</td></tr>
+</tbody>
+</table></div>
+</div>
+</details>
+</section>
+<section class="content-section" id="matrix" data-title="41 条规则逐条对照">
+<div class="section-heading"><div class="section-number">07</div><div><span class="section-kicker">RULE-BY-RULE MATRIX · 41 RULES</span><h2>41 条规则，一条一条对照</h2><p>把两份判定矩阵放在同一条款上。变化只有 6 条，全部由“不符合”转为“符合”；其余 35 条判定保持不变。可按条款、要求、判定与级别筛选，也可只看本次红线。</p></div></div>
+
+<div class="filter-panel" aria-label="41 条规则筛选">
+<div class="filter-row">
+<div class="field grow"><label for="ruleSearch">搜索条款、要求或关键词</label><input id="ruleSearch" type="search" placeholder="例如：2.4.1、验签、个人信息" autocomplete="off"></div>
+<div class="field"><label for="oldVerdict">上次判定</label><select id="oldVerdict"><option value="all">全部判定</option><option value="符合">符合</option><option value="不符合">不符合</option><option value="不适用">不适用</option><option value="待人工确认">待人工确认</option></select></div>
+<div class="field"><label for="newVerdict">本次判定</label><select id="newVerdict"><option value="all">全部判定</option><option value="符合">符合</option><option value="不符合">不符合</option><option value="不适用">不适用</option><option value="待人工确认">待人工确认</option></select></div>
+<div class="field"><label for="ruleLevel">级别</label><select id="ruleLevel"><option value="all">全部级别</option><option value="L1">L1</option><option value="L2">L2</option></select></div>
+<div class="field"><label for="ruleChange">变化 / 重点</label><select id="ruleChange"><option value="all">全部变化</option><option value="flip">转为符合（6）</option><option value="still">仍不符合（12）</option><option value="redline">本次红线（6）</option></select></div>
+</div>
+<div class="filter-meta">
+<span id="ruleCount" aria-live="polite">显示 41 / 41 条规则</span>
+<div class="filter-buttons">
+<button class="filter-chip active" type="button" data-quick="all">全部 41</button>
+<button class="filter-chip" type="button" data-quick="flip">转为符合 6</button>
+<button class="filter-chip" type="button" data-quick="still">仍不符合 12</button>
+<button class="filter-chip" type="button" data-quick="redline">本次红线 6</button>
+<button class="filter-chip" type="button" id="resetRules">重置筛选</button>
+</div>
+</div>
+</div>
+
+<div class="tag-row" style="margin:12px 0 8px" aria-label="判定与标签图例">
+<span class="tag tag-green">符合</span><span class="tag tag-red">不符合</span><span class="tag tag-gray">不适用</span><span class="tag tag-amber">待人工确认</span><span class="tag tag-red">本次红线</span><span class="tag">L1 / L2</span>
+</div>
+<p class="table-note">“缺陷级”为各报告 2.3 矩阵原文的“基础 → 最终”，不是本页重新计算；例如 2.2.3 上次为 high → medium，本次为 high → -。</p>
+
+<div class="table-wrap">
+<table class="data-table rules-table" id="ruleTable" aria-label="两次审计 41 条规则逐条对照">
+<caption class="sr-only">两次审计 41 条规则逐条对照：条款、要求、级别、上次判定、本次判定、缺陷级与变化。</caption>
+<thead><tr><th scope="col">条款</th><th scope="col">要求</th><th scope="col">级别</th><th scope="col">上次判定</th><th scope="col">本次判定</th><th scope="col">缺陷级（上次 → 本次）</th><th scope="col">变化</th></tr></thead>
+<tbody>
+<tr data-old="符合" data-new="符合" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.1.1</td><td>信任边界外输入白名单校验、服务端执行</td><td>L1</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.1.2</td><td>校验前只解码/转义一次</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.1.3</td><td>输出编码按上下文、最后一步执行</td><td>L1</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.1.4</td><td>SQL/XML/LDAP/命令参数化，禁止拼接</td><td>L1</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.1.5</td><td>禁止重定向到用户可控不可信站点</td><td>L2</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L2" data-change="still" data-changed="0" data-redline="0" class="rule-still"><td class="mono">2.2.1</td><td>关键业务参数服务端完整性校验</td><td>L2</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.2.2</td><td>反序列化防护、敏感数据不入序列化对象</td><td>L2</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="符合" data-level="L2" data-change="flip" data-changed="1" data-redline="0" class="rule-flip"><td class="mono">2.2.3</td><td>防竞态/越权/重复提交、幂等与并发控制</td><td>L2</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → medium</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="tag tag-green">转为符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L2" data-change="still" data-changed="0" data-redline="0" class="rule-still"><td class="mono">2.3.1</td><td>安全响应头与 CORS 策略</td><td>L2</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → medium</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → medium</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不符合" data-new="符合" data-level="L1" data-change="flip" data-changed="1" data-redline="0" class="rule-flip"><td class="mono">2.3.2</td><td>API 服务端授权、防 IDOR/批量拉取</td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="tag tag-green">转为符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="0" class="rule-still"><td class="mono">2.3.3</td><td>文件上传白名单/路径穿越防护</td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不符合" data-new="符合" data-level="L1" data-change="flip" data-changed="1" data-redline="0" class="rule-flip"><td class="mono">2.4.1</td><td>口令不明文存储、传输加密、禁 GET 传敏感参数 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="tag tag-green">转为符合</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.4.2</td><td>特权账号 MFA、失败锁定告警</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.4.3</td><td>会话标识安全随机、轮换、Cookie 三属性</td><td>L1</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.4.4</td><td>JWT 签名/有效期/签发者校验、禁 none</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="符合" data-level="L1" data-change="flip" data-changed="1" data-redline="0" class="rule-flip"><td class="mono">2.5.1</td><td>默认拒绝、最小权限、服务端判定</td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="tag tag-green">转为符合</span></td></tr>
+<tr data-old="不符合" data-new="符合" data-level="L1" data-change="flip" data-changed="1" data-redline="0" class="rule-flip"><td class="mono">2.5.2</td><td>垂直/水平越权防护、对象归属校验</td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="tag tag-green">转为符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="1" class="rule-still-red"><td class="mono">2.6.1</td><td>敏感数据加密、禁弱算法 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span><span class="category-tag after">本次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="1" class="rule-still-red"><td class="mono">2.6.2</td><td>禁止硬编码密钥/口令/私钥 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span><span class="category-tag after">本次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.6.3</td><td>密码学安全随机数、禁可预测种子</td><td>L2</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.6.4</td><td>商密算法 SM2/3/4 与密评条件</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="1" class="rule-still-red"><td class="mono">2.6.5</td><td>TLS 1.2+ 与证书校验 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span><span class="category-tag after">本次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="1" class="rule-still-red"><td class="mono">2.7.1</td><td>敏感数据范围与信任边界 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span><span class="category-tag after">本次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不符合" data-new="符合" data-level="L2" data-change="flip" data-changed="1" data-redline="0" class="rule-flip"><td class="mono">2.7.2</td><td>个人信息分类、加密/去标识化 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span></span></td><td>L2</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="tag tag-green">转为符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="1" class="rule-still-red"><td class="mono">2.7.3</td><td>日志不记录明文口令/完整卡号/身份证号 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span><span class="category-tag after">本次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="待人工确认" data-new="待人工确认" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.7.4</td><td>高风险场景事前 PIA、代码落实措施</td><td>L2</td><td><span class="tag tag-amber">待人工确认</span></td><td><span class="tag tag-amber">待人工确认</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.7.5</td><td>开发/测试/生产分离与脱敏</td><td>L1</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.8.1</td><td>制定并遵循代码编写安全规范</td><td>L1</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.8.2</td><td>资源使用安全、C/C++ 禁不安全函数</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L2" data-change="still" data-changed="0" data-redline="0" class="rule-still"><td class="mono">2.8.3</td><td>并发同步、异常不暴露堆栈</td><td>L2</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → medium</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → medium</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="1" class="rule-still-red"><td class="mono">2.8.4</td><td>无调试代码/后门/逻辑炸弹/外链 <span class="tag-row" style="display:inline-flex;vertical-align:middle;margin-left:4px"><span class="category-tag before">上次红线</span><span class="category-tag after">本次红线</span></span></td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="待人工确认" data-new="待人工确认" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.9.1</td><td>安全事件日志可追溯、留存≥6个月</td><td>L1</td><td><span class="tag tag-amber">待人工确认</span></td><td><span class="tag tag-amber">待人工确认</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="待人工确认" data-new="待人工确认" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.9.2</td><td>日志集中防篡改、异常监测告警</td><td>L2</td><td><span class="tag tag-amber">待人工确认</span></td><td><span class="tag tag-amber">待人工确认</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.9.3</td><td>错误信息不泄露堆栈/DB 结构/版本</td><td>L1</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L1" data-change="still" data-changed="0" data-redline="0" class="rule-still"><td class="mono">2.10.1</td><td>SBOM、漏洞组件不引入、及时升级</td><td>L1</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → high</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → high</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L1" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.10.2</td><td>第三方代码权限管理、不热更新、交付前恶检</td><td>L1</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不符合" data-new="不符合" data-level="L2" data-change="still" data-changed="0" data-redline="0" class="rule-still"><td class="mono">2.10.3</td><td>自动化漏洞比对与静态分析、外包源码后门审查</td><td>L2</td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-red">不符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → medium</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → medium</span></td><td><span class="tag tag-red">仍不符合</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.11.1</td><td>C/C++ 缓冲区溢出等排查</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="符合" data-new="符合" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.11.2</td><td>Java 九大类漏洞排查（GB/T 34944）</td><td>L2</td><td><span class="tag tag-green">符合</span></td><td><span class="tag tag-green">符合</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.11.3</td><td>C# 源码漏洞测试（GB/T 34946）</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>medium → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>medium → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+<tr data-old="不适用" data-new="不适用" data-level="L2" data-change="same" data-changed="0" data-redline="0" class=""><td class="mono">2.11.4</td><td>网银/移动金融客户端源码审计与 SDK 防护</td><td>L2</td><td><span class="tag tag-gray">不适用</span></td><td><span class="tag tag-gray">不适用</span></td><td><span class="grade-old"><span class="grade-lab">上次</span>high → -</span><br><span class="grade-new"><span class="grade-lab">本次</span>high → -</span></td><td><span class="small" style="color:var(--faint)">—</span></td></tr>
+</tbody>
+</table>
+</div>
+<div class="empty-state" id="ruleEmpty">没有符合条件的规则。可以清空搜索词、放宽判定条件，或点击“重置筛选”。</div>
+<p class="table-note">两次判定矩阵的 41 条规则一一对齐；表格只读取报告数据，不重新判定。若需查看某条规则的详细理由，可回到 <a href="#flips">转为符合</a>、<a href="#residual">仍未通过</a> 或两份原始报告。</p>
+</section>
+<section class="content-section" id="coverage" data-title="检测器与覆盖">
+<div class="section-heading"><div class="section-number">08</div><div><span class="section-kicker">DETECTORS · COVERAGE · BLIND SPOTS</span><h2>检测器与覆盖：候选在变多，盲区还在</h2><p>两次都跑了 27 步中的 25 步；步骤 21 传递依赖解析与步骤 24 许可证/恶意包检查两次都未执行，所以缺陷类 D14（供应链）仍为部分覆盖。两次也都没有网关/WAF 证据，匿名入口可达性仍不可判。</p></div></div>
+
+<div class="callout neutral"><strong>覆盖总览（两次相同）：</strong>15 类缺陷中<strong>已覆盖 14、部分覆盖 1（D14）、缺口 0、未执行 0</strong>；规则判定 41 条中未执行 0 条。覆盖状态不等于风险消失：失败或未执行的检测器必须由人工/红队/外部证据补位。</div>
+
+<h3 class="subheading" id="detectors">检测器执行对照</h3>
+<div class="table-wrap">
+<table class="data-table cmp-table detector-table" aria-label="检测器两次审计命中对照">
+<thead><tr><th scope="col">检测器</th><th scope="col">上次（2026-12-18）</th><th scope="col">本次（2026-12-23）</th><th scope="col">明细 / 变化</th></tr></thead>
+<tbody>
+<tr><td><code>auth_coverage</code><br><span class="small">鉴权覆盖</span></td><td>已执行 · 46</td><td>已执行 · 38</td><td>接口 129→129；匿名接口 46→38；透传/代理型 2→6；匿名且透传 1→0</td></tr>
+<tr><td><code>exposure_scan</code><br><span class="small">暴露面与开关</span></td><td>已执行 · 102</td><td>已执行 · 104</td><td>测试开关分支 55→56；明文 http 地址 31→31；测试开关 4→5；固定常量比较 4→4；CORS 通配 4→4；直通/后门常量 3→3；管理/调试端点 1→1</td></tr>
+<tr><td><code>mechanism_checks</code><br><span class="small">机制体检</span></td><td>已执行 · 8</td><td>已执行 · 6</td><td>风险 7→5；未见异常 2→4；未确认 2→2；提示 1→1（按报告原文分类，不做合计）</td></tr>
+<tr><td><code>identity_flow</code><br><span class="small">身份参数溯源</span></td><td>已执行 · 21</td><td>已执行 · 25</td><td>方法 160→159；未绑定候选 21→25；有上下文但字段仍被用 20→20；已与上下文比对 22→23</td></tr>
+<tr><td><code>sink_scan</code><br><span class="small">source→sink 候选</span></td><td>已执行 · 75</td><td>已执行 · 76</td><td>候选 75→76（参数直达 73→74）；日志拼接 8→9；SSRF·外部请求 60→60；文件与路径 7→7</td></tr>
+<tr><td><code>deps_resolve</code><br><span class="small">传递依赖解析</span></td><td>无产物 · 0<br><span class="small">未执行</span></td><td>无产物 · 0<br><span class="small">未执行</span></td><td>两次都未找到 mvn，且未提供 <code>--tree-file</code>；stack 中未解析版本 41 个</td></tr>
+<tr><td><code>history_secrets</code><br><span class="small">历史提交密钥</span></td><td>已执行 · 23</td><td>已执行 · 23</td><td>扫描提交 300→300；命中 23→23（已脱敏）</td></tr>
+<tr><td><code>gateway_evidence</code><br><span class="small">网关/WAF 证据</span></td><td>已执行 · 0</td><td>已执行 · 0</td><td>两次均未发现配置证据；匿名入口对外可达性不可判</td></tr>
+<tr><td><code>bug_scan</code><br><span class="small">D13 代码级缺陷</span></td><td>已执行 · 303</td><td>已执行 · 317</td><td>扫描文件 372→375；资源未关闭 4→4；链式 <code>getX().equals</code> 291→304；异常吞噬返回原值 8→9</td></tr>
+<tr><td><code>biz_logic_checklist</code><br><span class="small">D07 业务逻辑清单</span></td><td>已执行 · 16</td><td>已执行 · 16</td><td>扫描方法 4729→4770；业务域 6→6；检查项 16（高风险 10→10），无逐项关闭结论</td></tr>
+<tr><td><code>response_leak_scan</code><br><span class="small">D12 敏感信息泄露</span></td><td>已执行 · 4</td><td>已执行 · 2</td><td>扫描文件 372→375；检出泄露风险 4→2；按类型均为日志打印敏感变量</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">检测器“命中”是原始候选/检出的数量，不等于可利用漏洞数或不符合项数；例如 <code>sink_scan</code> 的“参数直达”只表示同方法参数出现在 sink 语句，仍须与来源、鉴权、上下文结合判定。</p>
+
+<h3 class="subheading" id="coverage-matrix">缺陷类覆盖矩阵（15 类）</h3>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="15 类缺陷覆盖矩阵两次对照">
+<thead><tr><th scope="col">编号</th><th scope="col">缺陷类</th><th scope="col">层级</th><th scope="col">检测器</th><th scope="col">上次命中</th><th scope="col">本次命中</th><th scope="col">状态</th></tr></thead>
+<tbody>
+<tr><td>D01</td><td>鉴权缺失/默认放行</td><td>L1</td><td><code>auth_coverage</code></td><td>46</td><td>38</td><td>已覆盖</td></tr>
+<tr><td>D02</td><td>越权/身份参数可篡改（IDOR）</td><td>L2</td><td><code>identity_flow</code></td><td>21</td><td>25</td><td>已覆盖</td></tr>
+<tr><td>D03</td><td>任意参数透传/代理越权（含 SSRF）</td><td>L2</td><td><code>auth_coverage</code></td><td>46</td><td>38</td><td>已覆盖</td></tr>
+<tr><td>D04</td><td>签名/验签机制失效</td><td>L3</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D05</td><td>会话/令牌机制</td><td>L3</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D06</td><td>认证/口令/防爆破</td><td>L3</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D07</td><td>业务逻辑/状态机/幂等</td><td>L4</td><td><code>biz_logic_checklist</code></td><td>16</td><td>16</td><td>已覆盖</td></tr>
+<tr><td>D08</td><td>加密实现（模式/IV/随机数/密钥）</td><td>L0</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D09</td><td>注入（SQL/命令/模板/表达式/XXE/日志）</td><td>L0</td><td><code>sink_scan</code></td><td>75</td><td>76</td><td>已覆盖</td></tr>
+<tr><td>D10</td><td>文件上传/下载与路径</td><td>L0</td><td><code>sink_scan</code></td><td>75</td><td>76</td><td>已覆盖</td></tr>
+<tr><td>D11</td><td>配置与开关/暴露面</td><td>L1</td><td><code>exposure_scan</code></td><td>102</td><td>104</td><td>已覆盖</td></tr>
+<tr><td>D12</td><td>敏感信息泄露（日志/响应/异常）</td><td>L0</td><td><code>response_leak_scan</code></td><td>4</td><td>2</td><td>已覆盖</td></tr>
+<tr><td>D13</td><td>代码级缺陷（异常/空指针/并发/资源）</td><td>L4</td><td><code>bug_scan</code></td><td>303</td><td>317</td><td>已覆盖</td></tr>
+<tr><td>D14</td><td>供应链（传递依赖/恶意包/许可证）</td><td>L0</td><td><code>deps_resolve</code>、<code>history_secrets</code></td><td>23</td><td>23</td><td><strong>部分覆盖</strong>（仅规则/人工）</td></tr>
+<tr><td>D15</td><td>架构信任边界（内部接口/管理口暴露）</td><td>L1</td><td><code>auth_coverage</code>、<code>gateway_evidence</code></td><td>46</td><td>38</td><td>已覆盖</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">两次汇总均为：已覆盖 14 ｜ 部分覆盖 1 ｜ 缺口 0 ｜ 未执行 0。D14 两次均标“部分覆盖（仅规则/人工）”，补位要求是补齐未执行检测器的前置条件后重跑；未执行部分不得视为已覆盖。</p>
+
+<h3 class="subheading" id="manual">人工复核、未执行步骤与证据盲区</h3>
+<div class="three-grid">
+<div class="info-box"><h3>人工复核范围</h3><ul class="clean-list"><li><strong>上次：</strong>复核 23 / 372 个主源码文件（6.2%）；未覆盖 bug_scan 的 303 项候选、identity_flow 21 处未绑定候选（当时未逐条业务确认）、asset/trade 业务域资金计算逻辑（清单 16 项）、etrade-integration 的 ZyztClient 出站调用细节。</li><li><strong>本次：</strong>复核 29 / 375 个主源码文件（7.7%）；未覆盖 bug_scan 候选（未逐条分诊）、asset/trade 业务域资金计算与状态机细节、etrade-integration 的 ZyztClient 出站调用细节、56 处 h5Test 测试数据分支的具体业务影响。</li><li>两次复核均集中于鉴权、验签、会话、加密、密钥管理、日志链路；业务领域逻辑只做清单级核对。</li></ul></div>
+<div class="info-box"><h3>未执行与不可见证据</h3><ul class="clean-list"><li>步骤 21 传递依赖解析、步骤 24 许可证与恶意包检查两次均未执行；41 个组件版本仍未解析（依赖查询跳过 42 个未解析版本）。</li><li>两次 gateway/WAF 证据均为 0：匿名入口是否对外可达不可判；中台侧验签、频控与锁定策略不可见。</li><li>报告汇总记“许可证检查 0 项发现”，但 <code>license_check</code> 对应的步骤 24 未执行；解读时须结合未执行状态。</li><li>项目内仍未见常态化自动化漏洞比对/静态分析配置（2.10.3 两次均不符合）。</li></ul></div>
+<div class="info-box"><h3>脱敏副本与配置结论</h3><ul class="clean-list"><li>上次：2/42 个敏感配置项为占位符/空值（涉及 2 个文件）；本次：3/49（涉及 3 个文件）。两次均被判定为“疑似脱敏副本”。</li><li>因此“未发现硬编码密钥”“口令合规”等配置类结论对真实仓库不成立，须对真实仓库复核。</li><li>本次新增 <code>application-local.properties</code> 本地 profile，报告按测试环境处理其凭据形态。</li><li>人工判定准入仍需 evidence：符合必须附证据位置；不适用须写实质理由；豁免须附 waiver_ref。</li></ul></div>
+</div>
+
+<h3 class="subheading" id="supply">供应链与漏洞：同样的 5 个 log4j CVE + 新增 1 个 LOW</h3>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="本次组件漏洞清单">
+<thead><tr><th scope="col">组件</th><th scope="col">版本</th><th scope="col">CVE</th><th scope="col">严重度</th><th scope="col">修复版本</th><th scope="col">摘要</th></tr></thead>
+<tbody>
+<tr><td>org.apache.logging.log4j:log4j-core</td><td>2.25.3</td><td>CVE-2026-34477 / 34478 / 34479 / 34480</td><td>MEDIUM</td><td>2.25.4</td><td>TLS 校验、日志注入、桥接/XmlLayout 丢事件等</td></tr>
+<tr><td>org.apache.logging.log4j:log4j-api</td><td>2.25.3</td><td>CVE-2026-49844</td><td>MEDIUM</td><td>2.25.5, 2.26.1</td><td>非有限浮点数编码问题</td></tr>
+<tr><td>com.github.ulisesbocchio:jasypt-spring-boot</td><td>3.0.5</td><td>CVE-2026-9370</td><td>LOW</td><td>—</td><td>单向哈希未加盐（本分支新增依赖）</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">上次查询 40 个组件、命中漏洞组件 2 个、漏洞 5 条（全部 MEDIUM）；本次查询 41 个、命中 3 个、漏洞 6 条（MEDIUM 5 + LOW 1）。两次均未升级；本次新增的 jasypt-spring-boot 是本分支为配置加密引入的依赖。</p>
+</section>
+<section class="content-section" id="priorities" data-title="优先序与边界">
+<div class="section-heading"><div class="section-number">09</div><div><span class="section-kicker">PRIORITIES · BOUNDARIES · SIGN-OFF</span><h2>优先序与边界：下一次 judge 之前，怎么读这份对照</h2><p>本次报告仍把整改分成 P0–P3。与上次相比，P0 由“8 条红线 + 3 条已证实攻击链 + 匿名透传接口”收窄为“6 条红线”；但 6 条红线一条未少，P3 的 3 条待确认也仍在。</p></div></div>
+
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="整改优先序两次审计对照">
+<thead><tr><th scope="col">优先级</th><th scope="col">上次（2026-12-18）</th><th scope="col">本次（2026-12-23）</th><th scope="col">差异</th></tr></thead>
+<tbody>
+<tr><td><strong>P0</strong> 上线前必须修复</td><td>8 条红线 + 攻击链 ATK-01、ATK-02、ATK-03 + 匿名透传接口 <code>ANY /restful/midware/**</code></td><td><strong>6 条红线：</strong>2.6.1、2.6.2、2.6.5、2.7.1、2.7.3、2.8.4</td><td>红线 8→6；移出 2.4.1、2.7.2；旧 P0 中的 ATK-01/02/03 与匿名透传接口未再单列</td></tr>
+<tr><td><strong>P1</strong> 限期整改</td><td>10 条：2.2.1、2.2.3、2.3.1、2.3.2、2.3.3、2.5.1、2.5.2、2.8.3、2.10.1、2.10.3</td><td><strong>6 条：</strong>2.2.1、2.3.1、2.3.3、2.8.3、2.10.1、2.10.3</td><td>2.2.3、2.3.2、2.5.1、2.5.2 转为符合后移出</td></tr>
+<tr><td><strong>P2</strong> 待验证项与代码级 Bug</td><td>攻击链 ATK-05、ATK-04、ATK-06 + BUG-01~06</td><td>攻击链 <strong>ATK-03、ATK-02、ATK-04</strong> + <strong>BUG-01~07</strong></td><td>旧 ATK-05→新 ATK-03；旧 ATK-06 消除；新 ATK-02 新增；Bug 6→7</td></tr>
+<tr><td><strong>P3</strong> 待人工确认</td><td>3 条待人工确认/未执行</td><td>3 条待人工确认（2.7.4、2.9.1、2.9.2）</td><td>不变</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="priority-grid">
+<div class="priority-card" style="--priority:var(--red)">
+<h3>P0 · 上线前必须修复</h3>
+<p class="priority-sub">红线不符合 + 高危已证实攻击链；规范 6.2 不可豁免。</p>
+<ul>
+<li><code>2.6.1</code> 敏感数据加密、禁弱算法</li>
+<li><code>2.6.2</code> 禁止硬编码密钥/口令/私钥</li>
+<li><code>2.6.5</code> TLS 1.2+ 与证书校验</li>
+<li><code>2.7.1</code> 敏感数据范围与信任边界</li>
+<li><code>2.7.3</code> 日志不记录明文口令/完整卡号/身份证号</li>
+<li><code>2.8.4</code> 无调试代码/后门/逻辑炸弹/外链</li>
+</ul>
+<p class="table-note"><a href="#redlines">查看 6 条红线的本次判定理由 →</a></p>
+</div>
+<div class="priority-card" style="--priority:var(--amber)">
+<h3>P1 · 限期整改</h3>
+<p class="priority-sub">其他不符合项；整改后复测。</p>
+<ul>
+<li><code>2.2.1</code> 关键业务参数服务端完整性校验（high）</li>
+<li><code>2.3.1</code> 安全响应头与 CORS 策略（medium）</li>
+<li><code>2.3.3</code> 文件上传白名单/路径穿越防护（high）</li>
+<li><code>2.8.3</code> 并发同步、异常不暴露堆栈（medium）</li>
+<li><code>2.10.1</code> SBOM、漏洞组件不引入、及时升级（high）</li>
+<li><code>2.10.3</code> 自动化漏洞比对与静态分析、外包源码后门审查（medium）</li>
+</ul>
+<p class="table-note"><a href="#p1">查看 P1 的本次判定理由 →</a></p>
+</div>
+<div class="priority-card" style="--priority:var(--blue)">
+<h3>P2 · 待验证项与代码级 Bug</h3>
+<p class="priority-sub">先补证据/回归；其中 <code>2.4.1</code>、<code>2.5.1</code> 有待回写项。</p>
+<ul>
+<li>攻击链 ATK-03（test 后门）→ 2.8.4 已覆盖、2.4.1 需回写</li>
+<li>攻击链 ATK-02（招行回调）→ 2.5.1 需回写、2.7.1/2.3.1 已覆盖</li>
+<li>攻击链 ATK-04（核验侧无尝试上限）→ 2.4.1 需回写</li>
+<li>代码级 Bug BUG-01…BUG-07</li>
+</ul>
+<p class="table-note">ATK-01 未在 P2 单列；其对应条款 2.6.2 在 P0、2.2.1 在 P1。<a href="#chains">查看攻击链 →</a> · <a href="#bugs">查看 Bug →</a></p>
+</div>
+<div class="priority-card" style="--priority:var(--violet)">
+<h3>P3 · 待人工确认</h3>
+<p class="priority-sub">未形成结论的条款不参与“通过”判定。</p>
+<ul>
+<li><code>2.7.4</code> 高风险场景事前 PIA、代码落实措施</li>
+<li><code>2.9.1</code> 安全事件日志可追溯、留存≥6 个月</li>
+<li><code>2.9.2</code> 日志集中防篡改、异常监测告警</li>
+</ul>
+<p class="table-note">3 条待确认、未执行 0；须补采证据后重跑 judge；在此之前不得对外宣称通过。<a href="#pending">查看待确认表 →</a></p>
+</div>
+</div>
+
+<div class="callout neutral" style="margin-top:18px"><strong>带走这 5 条：</strong>
+<ul class="clean-list">
+<li>两次结论都是“不通过”；红线 8→6，当前仍有 6 条红线不符合。</li>
+<li>6 条转为符合；0 条新增不符合；没有“符合→不符合”的回落；10 条不适用与 3 条待确认均未变化。</li>
+<li><code>2.4.1</code>（ATK-03、ATK-04）与 <code>2.5.1</code>（ATK-02）虽判“符合”，但红队回写表要求重新 judge，不能当作最终闭环。</li>
+<li>旧匿名透传 <code>/restful/midware/**</code> 与旧 <code>/sync</code> 匿名触发已确认消除；旧 H5 验签、test 后门、短信核验链路仍以不同形态存在，另新列招行回调匿名直传。</li>
+<li>3 条待人工确认、依赖树/许可证未执行、网关证据 0、疑似脱敏副本（2/42→3/49）仍未闭环。</li>
+</ul>
+</div>
+
+<h3 class="subheading" id="boundaries">边界、限制与签署</h3>
+<div class="callout warning"><strong>这些边界在两次报告中都写明：</strong>
+<ol class="clean-list">
+<li><strong>工具初筛不构成结论：</strong>AUTO 命中仅为初筛，须人工复核（规范 3.2）。</li>
+<li><strong>攻击者视角不改变判定：</strong>结论以判定矩阵为准；已证实攻击链须回写 overrides 重新 judge。</li>
+<li><strong>评分非规范：</strong>合规度/风险指数是实现层趋势度量，不决定结论与门禁，不得对外称合规评分/认证。</li>
+<li><strong>只读：</strong>全流程不改被审项目、不生成可执行载荷、不对目标系统发起请求。</li>
+<li><strong>证据脱敏：</strong>凭据/证件/卡号在报告中以 [REDACTED] 等占位符呈现。</li>
+<li><strong>人工判定准入：</strong>「符合」必须附 evidence 证据位置，「不适用」必须写实质理由，豁免必须附 waiver_ref；未通过准入校验的判定按「待人工确认」处理（judge.py 默认严格模式）。</li>
+<li><strong>脱敏副本：</strong>被审目录若为脱敏副本（sanitization.status=sanitized_suspected），硬编码密钥、口令强度、传输加密等配置类结论对真实仓库不成立，须复核。</li>
+</ol>
+</div>
+
+<div class="evidence-note">
+<p><strong>审计范围（本次）：</strong>fsp-parent domestication_v1.0.2 分支全部源码与配置（fsp-core / fsp-support / etrade 三模块）；适用级别 L2、规则库 1.0.0。</p>
+<p><strong>审计人员 / 签发：</strong>AI辅助审计（code-audit 工具链，人工判定复核）；报告签发：审计负责人签字待补 ｜ 日期：2026-12-23T16:33:59+08:00。上次同样由 AI 辅助审计、审计负责人签字待补，日期为 2026-12-18T11:32:54+08:00。</p>
+<p><strong>证据清单：</strong>报告随附 stack、vulns、findings、judgment、report、surface、auth_coverage、exposure、mechanism、identity、sinks、redteam、deps_tree、history_secrets、gateway、coverage、endpoint_disposition、outbound、secrets、sanitization 等；其余证据（代码版本与提交记录、人工工作底稿、外包交付与恶检记录、安全测试/验收报告、残余风险签字页）由审计组按实际情况补齐。</p>
+<p><strong>本页的定位：</strong>对照整理，不是第三次审计；不修改两份原报告，不新增或撤销任何判定。若做治理决策，请以两份原始 <code>final_report</code> 及其判定矩阵、红队回写与签字页为准。</p>
+</div>
+</section>
+<footer class="page-footer">
+<p><strong>数据来源：</strong>上次审计 <code>_work/old/final_report.md</code>、<code>_work/old/redteam.md</code>、<code>_work/old/summary_report.md</code>；本次审计 <code>_work/new/final_report.txt</code>（与同名 HTML）、<code>_work/new/redteam.txt</code>、<code>_work/new/summary.txt</code>。原始说明页 <a href="standard-code-review-presentation.html">标准代码审查 Skill · 规则依据与全流程说明</a> 未改动。</p>
+<p>本页是对上述两份已生成报告的对照整理，不产生新的合规判定，也不替代正式报告；两次规范符合性结论均以各自 <code>final_report</code> 的判定矩阵与签署页为准。生成日期：2026-12-24。</p>
+</footer>
+</main>
+</div>
+<a class="back-top" href="#overview" aria-label="回到顶部">↑</a>
+<script>
+(function () {
+  "use strict";
+  var $ = function (selector, root) { return (root || document).querySelector(selector); };
+  var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+
+  /* ---------- Mobile sidebar ---------- */
+  var sidebar = $("#sidebar");
+  var backdrop = $("#backdrop");
+  var openBtn = $("#openMenu");
+  var closeBtn = $("#closeMenu");
+  var mobileQuery = window.matchMedia("(max-width: 1023px)");
+
+  function setMenu(open) {
+    if (!sidebar || !backdrop || !openBtn) return;
+    sidebar.classList.toggle("open", open);
+    backdrop.classList.toggle("open", open);
+    openBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  if (openBtn) {
+    openBtn.addEventListener("click", function () {
+      setMenu(true);
+      if (closeBtn) closeBtn.focus();
+    });
+  }
+  if (closeBtn) closeBtn.addEventListener("click", function () { setMenu(false); if (openBtn) openBtn.focus(); });
+  if (backdrop) backdrop.addEventListener("click", function () { setMenu(false); });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && sidebar && sidebar.classList.contains("open")) {
+      setMenu(false);
+      if (openBtn) openBtn.focus();
+    }
+  });
+  if (sidebar) {
+    $$("a", sidebar).forEach(function (link) {
+      link.addEventListener("click", function () { if (mobileQuery.matches) setMenu(false); });
+    });
+  }
+  if (mobileQuery.addEventListener) {
+    mobileQuery.addEventListener("change", function () { if (!mobileQuery.matches) setMenu(false); });
+  }
+
+  /* ---------- Scroll spy + breadcrumb ---------- */
+  var sections = $$(".content-section");
+  var navLinks = $$(".nav-primary[data-section]");
+  var breadcrumb = $("#breadcrumb");
+  var lastSectionId = "";
+
+  function updateSpy() {
+    if (!sections.length) return;
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var threshold = y + 150;
+    var current = sections[0];
+    for (var i = 0; i < sections.length; i += 1) {
+      var top = sections[i].getBoundingClientRect().top + y;
+      if (top <= threshold) current = sections[i];
+    }
+    if (!current || current.id === lastSectionId) return;
+    lastSectionId = current.id;
+    navLinks.forEach(function (link) {
+      var active = link.getAttribute("data-section") === current.id;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+    if (breadcrumb) {
+      var title = current.getAttribute("data-title") || current.id;
+      breadcrumb.textContent = "标准代码审查 Skill / ";
+      var strong = document.createElement("strong");
+      strong.textContent = title;
+      breadcrumb.appendChild(strong);
+    }
+  }
+
+  var spyTicking = false;
+  function requestSpy() {
+    if (spyTicking) return;
+    spyTicking = true;
+    window.requestAnimationFrame(function () {
+      spyTicking = false;
+      updateSpy();
+    });
+  }
+  window.addEventListener("scroll", requestSpy, { passive: true });
+  window.addEventListener("resize", requestSpy);
+  window.addEventListener("hashchange", function () { window.setTimeout(updateSpy, 60); });
+  updateSpy();
+
+  /* ---------- 41-rule filter ---------- */
+  var ruleTable = $("#ruleTable");
+  if (ruleTable) {
+    var rows = $$("tbody tr", ruleTable);
+    var search = $("#ruleSearch");
+    var oldVerdict = $("#oldVerdict");
+    var newVerdict = $("#newVerdict");
+    var level = $("#ruleLevel");
+    var change = $("#ruleChange");
+    var count = $("#ruleCount");
+    var empty = $("#ruleEmpty");
+    var reset = $("#resetRules");
+    var quickButtons = $$("[data-quick]");
+
+    function normalize(value) {
+      return String(value || "").toLowerCase().replace(/\s+/g, "");
+    }
+
+    function applyFilters() {
+      if (!search || !oldVerdict || !newVerdict || !level || !change) return;
+      var query = normalize(search.value);
+      var visible = 0;
+      var changeValue = change.value;
+      rows.forEach(function (row) {
+        var data = row.dataset;
+        var show = true;
+        if (query && normalize(row.textContent).indexOf(query) === -1) show = false;
+        if (show && oldVerdict.value !== "all" && data.old !== oldVerdict.value) show = false;
+        if (show && newVerdict.value !== "all" && data.new !== newVerdict.value) show = false;
+        if (show && level.value !== "all" && data.level !== level.value) show = false;
+        if (show) {
+          if (changeValue === "flip" && data.change !== "flip") show = false;
+          else if (changeValue === "still" && data.new !== "不符合") show = false;
+          else if (changeValue === "redline" && data.redline !== "1") show = false;
+        }
+        row.classList.toggle("filtered-out", !show);
+        if (show) visible += 1;
+      });
+      if (count) count.textContent = "显示 " + visible + " / " + rows.length + " 条规则";
+      if (empty) empty.classList.toggle("visible", visible === 0);
+      quickButtons.forEach(function (button) {
+        button.classList.toggle("active", button.dataset.quick === changeValue);
+      });
+    }
+
+    if (search) search.addEventListener("input", applyFilters);
+    [oldVerdict, newVerdict, level, change].forEach(function (control) {
+      if (control) control.addEventListener("change", applyFilters);
+    });
+    quickButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (change) change.value = button.dataset.quick;
+        applyFilters();
+      });
+    });
+    if (reset) {
+      reset.addEventListener("click", function () {
+        if (search) search.value = "";
+        if (oldVerdict) oldVerdict.value = "all";
+        if (newVerdict) newVerdict.value = "all";
+        if (level) level.value = "all";
+        if (change) change.value = "all";
+        applyFilters();
+        if (search) search.focus();
+      });
+    }
+    applyFilters();
+  }
+
+  /* ---------- Print: open all details, restore afterwards ---------- */
+  var printButton = $("#printButton");
+  var printOpened = [];
+  if (printButton) printButton.addEventListener("click", function () { window.print(); });
+  window.addEventListener("beforeprint", function () {
+    printOpened = [];
+    $$("details:not([open])").forEach(function (detail) {
+      detail.open = true;
+      printOpened.push(detail);
+    });
+  });
+  window.addEventListener("afterprint", function () {
+    printOpened.forEach(function (detail) { detail.open = false; });
+    printOpened = [];
+  });
+})();
+</script>
+</body>
+</html>

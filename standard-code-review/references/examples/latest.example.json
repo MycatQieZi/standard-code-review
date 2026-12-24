@@ -1,0 +1,7 @@
+{
+  "schema": "code-audit/latest/v1",
+  "run_id": "bbbbbbbbbbbb-20261224T080000.000000Z",
+  "run_dir": "runs/bbbbbbbbbbbb-20261224T080000.000000Z",
+  "manifest": "runs/bbbbbbbbbbbb-20261224T080000.000000Z/manifest.json",
+  "updated_at": "2026-12-24T16:00:00+08:00"
+}

@@ -453,7 +453,7 @@ def collect_changes(root, base, target="HEAD", out_dir=None):
             {"path": p, "reason": "未跟踪文件不属于目标 commit；本次增量不扫描"}
             for p in untracked
         ] + [
-            {"path": r["path"], "reason": "二进制或删除文件不能作为当前源码重扫，需按变更记录人工确认"}
+            {"path": r["path"], "reason": "二进制文件不能作为当前源码重扫，需按变更记录人工确认"}
             for r in rows if r["binary"]
         ],
     }

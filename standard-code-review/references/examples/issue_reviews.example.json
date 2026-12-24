@@ -1,0 +1,19 @@
+{
+  "reviews": [
+    {
+      "issue_id": "I-0123456789abcdef",
+      "status": "fixed",
+      "evidence": "delta_findings.json：相关范围复扫未命中，修复代码已逐行复核",
+      "reviewer": "复核人",
+      "note": "仅允许关闭 fixed_pending 问题"
+    },
+    {
+      "issue_id": "I-fedcba9876543210",
+      "status": "waived",
+      "evidence": "残余风险接受记录#7",
+      "reviewer": "审计负责人",
+      "waiver_ref": "WAIVER-2026-007",
+      "note": "仅适用于可豁免项；红线不可豁免"
+    }
+  ]
+}

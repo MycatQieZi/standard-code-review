@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="description" content="fsp-parent 同一项目两次代码安全审计的前后对照：2026-12-18 xc-bugfix 与 2026-12-23 domestication_v1.0.2。">
+<title>标准代码审查 Skill · 同一项目两次审计对照（fsp-parent）</title>
+<style>
+/*__BASE_CSS__*/
+</style>
+<style>
+/*__PAGE_CSS__*/
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳至正文</a>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+<div class="sidebar-brand"><a class="brand-mark" href="#overview" aria-label="返回首页 · 两次审计对照">SCR</a><div class="brand-name">标准代码审查 Skill<span class="brand-sub">两次真实审计 · 前后对照</span></div><button class="btn btn-dark btn-small sidebar-close" id="closeMenu" type="button" aria-label="关闭目录">✕</button></div>
+<div class="sidebar-scroll"><nav aria-label="主要目录">
+<ul class="nav-list">
+<li><a class="nav-primary" href="#overview" data-section="overview"><span class="nav-no">00</span><span>首页 · 两次审计</span><span class="nav-count">6</span></a></li>
+<li><a class="nav-primary" href="#method" data-section="method"><span class="nav-no">01</span><span>阅读口径与边界</span><span class="nav-count">4</span></a></li>
+<li><a class="nav-primary" href="#dashboard" data-section="dashboard"><span class="nav-no">02</span><span>对照仪表盘</span><span class="nav-count">5</span></a></li>
+<li><a class="nav-primary" href="#flips" data-section="flips"><span class="nav-no">03</span><span>转为符合的 6 条</span><span class="nav-count">6</span></a></li>
+<li><a class="nav-primary" href="#residual" data-section="residual"><span class="nav-no">04</span><span>仍未通过</span><span class="nav-count">12</span></a></li>
+<li><a class="nav-primary" href="#chains" data-section="chains"><span class="nav-no">05</span><span>攻击链演变</span><span class="nav-count">4</span></a></li>
+<li><a class="nav-primary" href="#bugs" data-section="bugs"><span class="nav-no">06</span><span>代码级 Bug</span><span class="nav-count">7</span></a></li>
+<li><a class="nav-primary" href="#matrix" data-section="matrix"><span class="nav-no">07</span><span>41 条规则对照</span><span class="nav-count">41</span></a></li>
+<li><a class="nav-primary" href="#coverage" data-section="coverage"><span class="nav-no">08</span><span>检测器与覆盖</span><span class="nav-count">15</span></a></li>
+<li><a class="nav-primary" href="#priorities" data-section="priorities"><span class="nav-no">09</span><span>优先序与边界</span><span class="nav-count">4</span></a></li>
+</ul>
+</nav></div>
+<div class="sidebar-footer"><button class="btn btn-dark" id="printButton" type="button">打印 / 导出 PDF</button><p class="sidebar-note">同一项目 · 同一规则库 1.0.0 · 同一 L2 级别<br>本页只做两份报告的对照整理，不产生新判定，也不修改原报告。</p></div>
+</aside>
+<div class="backdrop" id="backdrop"></div>
+<div class="main-shell">
+<header class="toolbar"><button class="btn btn-small menu-button" id="openMenu" type="button" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><div class="toolbar-breadcrumb" id="breadcrumb">标准代码审查 Skill / <strong>首页 / 两次审计对照</strong></div><div class="toolbar-actions"><a class="btn btn-small hide-mobile" href="standard-code-review-presentation.html">原说明页</a><a class="btn btn-small" href="#matrix">检索 41 条规则</a></div></header>
+<main class="content" id="main" tabindex="-1">

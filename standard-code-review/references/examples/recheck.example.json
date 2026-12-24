@@ -1,0 +1,15 @@
+{
+  "schema": "code-audit/recheck/v1",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "items": [
+    {
+      "issue_id": "I-0123456789abcdef",
+      "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "status": "fixed_pending",
+      "verification": "pending",
+      "note": "变更后未再定位到原始证据；进入待关闭确认，不自动判为已修复",
+      "evidence": {"file": "src/main/java/demo/Demo.java"},
+      "rule_id": "R-SEC-2.6.2"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+<section class="content-section" id="flips" data-title="转为符合的 6 条">
+<div class="section-heading"><div class="section-number">03</div><div><span class="section-kicker">FLIPPED TO COMPLIANT · 6 RULES</span><h2>转为符合的 6 条：变化与残余风险</h2><p>6 条规则由“不符合”转为“符合”，其中 2 条来自旧红线。本次报告复核说明列出的整改核对结果包括：匿名透传接口、/sync 入口、登录锁定、短信频控、防枚举、token 日志、SM2 私钥加密存储、越权比对已激活“均核实到位”。注意：新报告没有为每条转符合规则都展开完整的逐项新证据，以下按报告正文与红队表整理。</p></div></div>
+
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="转为符合的六条规则一览">
+<thead><tr><th scope="col">条款</th><th scope="col">上次判定</th><th scope="col">本次判定</th><th scope="col">缺陷级（上次）</th><th scope="col">缺陷级（本次）</th><th scope="col">旧红线</th><th scope="col">红队回写</th></tr></thead>
+<tbody>
+<tr><td><code>2.2.3</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → medium</td><td>high → -</td><td>否</td><td>—</td></tr>
+<tr><td><code>2.3.2</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td>否</td><td>—</td></tr>
+<tr><td><code>2.4.1</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td><strong>是</strong></td><td><span class="tag tag-amber">ATK-03、ATK-04 → 需回写</span></td></tr>
+<tr><td><code>2.5.1</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td>否</td><td><span class="tag tag-amber">ATK-02 → 需回写</span></td></tr>
+<tr><td><code>2.5.2</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td>否</td><td>—</td></tr>
+<tr><td><code>2.7.2</code></td><td><span class="tag tag-red">不符合</span></td><td><span class="tag tag-green">符合</span></td><td>high → high</td><td>high → -</td><td><strong>是</strong></td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">“需回写”来自新报告红队 §七：相关条款当前判定为“符合”，但红队要求按攻击链证据回写 <code>overrides.json</code> 后重新 judge。回写前，本页仍按正式判定矩阵展示。缺陷级为各报告原文的“基础→最终”。</p>
+
+<article class="flip-card" id="flip-2-2-3">
+<div class="flip-head"><div><span class="flip-id">2.2.3</span><h3>防竞态/越权/重复提交、幂等与并发控制</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag">L2</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>关键业务（密码修改/绑卡/交易）应用侧未见显式幂等键或唯一约束防重；防重放只依赖请求方自生成的 <code>requestNo</code> 一次性标记（<code>CommonHeaderHandleInterceptor.java:50-56</code>），更换 <code>requestNo</code> 即可规避（旧 ATK-03）；<code>biz_logic</code> 的 16 项清单（高风险 10 项）未见逐项关闭结论。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>判定矩阵记“符合”。本次报告未在 §2.4 展开该条的新证据；复核说明中的整改核对项也没有逐项对应到 2.2.3，判定证据应以 <code>judgment</code>/<code>overrides</code> 为准。旧红队清单中的 ATK-03（自生成 <code>requestNo</code> 绕过防重放）本次未再单列。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>旧 ATK-03 不再单列，不等于“重放风险消失”——新 ATK-01 仍写明签名串没有服务端时间戳/nonce 约束、合法签名可跨请求重放。该风险归在 <code>2.2.1</code>（仍不符合）与签名新鲜度问题下，读 2.2.3 的“符合”时不要把它理解为重放防护已经完全闭环。</p>
+</article>
+
+<article class="flip-card" id="flip-2-3-2">
+<div class="flip-head"><div><span class="flip-id">2.3.2</span><h3>API 服务端授权、防 IDOR/批量拉取</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag">L1</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>POST <code>/restful/midware/**</code> 未挂 <code>@ControllerToken</code>，路径末段直接作为中台功能号、请求体原样透传（<code>RestfulController.java:46-57</code>），可匿名调用中台任意功能；另有 <code>identity_flow</code> 21 处身份字段未见绑定候选。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明把“匿名透传接口”列为已核实整改项；新 §2.7.1 写明上次审计缺口中的 <code>/restful/midware/**</code> 匿名透传已消除；鉴权覆盖中“匿名且透传”从 1 降为 0（透传型接口仍有 6 个，但不再匿名）。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>仍有 38 个匿名接口（未关闭 1 个），其对外可达性没有网关证据（<code>gateway.json</code> 0 条）；<code>identity_flow</code> 未绑定候选由 21 升至 25 条，仍需逐条人工确认。接口授权问题的整体面收敛，但没有全部消失。</p>
+</article>
+
+<article class="flip-card" id="flip-2-4-1">
+<div class="flip-head"><div><span class="flip-id">2.4.1</span><h3>口令不明文存储、传输加密、禁 GET 传敏感参数</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag tag-red">旧红线</span><span class="tag tag-amber">红队要求回写</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合（红线）</h4><p>登录 <code>dl</code>/<code>wxdl</code> 无失败计数与锁定（<code>UserServiceImpl.java:246</code>、<code>:1881</code>）；短信发送 <code>yzmfs</code> 无频控（<code>:324-336</code>，<code>isSendYzm</code> 存在但未被调用）；验证码核验 <code>yzmxy</code> 无尝试次数限制（<code>:348-377</code>）；网关侧无限流证据（0 条）。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明列出“登录锁定、短信频控、防枚举”均已核实到位。新 ATK-04 记载发送侧频控已上线：<code>yzmfs</code> 手机号 60s≤1 条、24h≤10 条，IP 24h≤50；<code>yzmxy</code> 仍无本地失败尝试上限，但风险被列为低并留在新 ATK-04。</p></div>
+</div>
+<p class="flip-caveat"><strong>待回写：</strong>新红队回写表把 2.4.1 标为“符合 → 需回写 overrides.json 后重新 judge”，且对应两条链：ATK-03（test 后门，2.8.4 已覆盖）与 ATK-04（核验侧无尝试上限）。在完成回写重判前，不应把该条视为最终闭环；不过当前正式判定矩阵仍记“符合”。</p>
+</article>
+
+<article class="flip-card" id="flip-2-5-1">
+<div class="flip-head"><div><span class="flip-id">2.5.1</span><h3>默认拒绝、最小权限、服务端判定</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag tag-amber">红队要求回写</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>接口默认需 token（<code>ValidateTokenAspect</code>）总体成立，但有两个无鉴权缺口：<code>/restful/midware/**</code>（<code>RestfulController.java:46</code> 无 <code>@ControllerToken</code>）与 <code>/sync/syncFundInfo</code>、<code>/sync/syncDictionary</code>（<code>SyncDataController.java:24</code>、<code>:30</code> 无鉴权注解且被 <code>H5SignatureFilter.java:62</code> 验签豁免）；匿名接口共 46 个，且无网关拦截证据。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明把“匿名透传接口、/sync 入口”列为已核实整改项；新 §2.7.1 写明二者已消除。鉴权覆盖从“接口 129 / 匿名 46 / 透传 2 / 匿名且透传 1”变为“接口 129 / 匿名 38 / 透传 6 / 匿名且透传 0”。</p></div>
+</div>
+<p class="flip-caveat"><strong>待回写：</strong>新红队 ATK-02（招行回调匿名直传）在回写表中把 2.5.1 标为“符合 → 需回写重新 judge”。同时，38 个匿名接口的对外可达性仍无网关证据，仍需部署侧补证；这条“符合”不能替代匿名入口的可达性判断。</p>
+</article>
+
+<article class="flip-card" id="flip-2-5-2">
+<div class="flip-head"><div><span class="flip-id">2.5.2</span><h3>垂直/水平越权防护、对象归属校验</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag">L1</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合</h4><p>token 上下文的 <code>custNo</code>/<code>custId</code> 绑定校验存在（<code>ValidateTokenAspect.java:117-149</code>），但多处归属比较被注释停用（<code>UserServiceImpl.java:1009</code>、<code>:1069</code>；<code>PasswordServiceImpl.java:90</code>），退化为只依赖中台 <code>bangFlag</code>；<code>identity_flow</code> 有 21 处未绑定候选待逐条确认。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>复核说明把“越权比对已激活”列为已核实整改项；新报告 §3.3 仍注明“未绑定仅表示未见 token/会话身份绑定或比对，须人工确认”。本次身份参数溯源为：方法 159 个、未绑定候选 25 个、有上下文但字段仍被用 20 个、已与上下文比对 23 个。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>未绑定候选从 21 升至 25 条，仍须逐条人工确认（本人操作携带 <code>custNo</code> 可能属正常业务，但需要留证）。本次报告没有为 2.5.2 列出逐项关闭清单；§3.3 仍注明这些未绑定候选须人工确认。</p>
+</article>
+
+<article class="flip-card" id="flip-2-7-2">
+<div class="flip-head"><div><span class="flip-id">2.7.2</span><h3>个人信息分类、加密/去标识化</h3></div><div class="flip-tags"><span class="tag tag-gray">上次 不符合</span><span class="tag tag-green">本次 符合</span><span class="tag tag-red">旧红线</span></div></div>
+<div class="flip-blocks">
+<div class="flip-block old"><h4>上次为什么不符合（红线）</h4><p>个人信息保护措施部分存在（<code>DataMaskUtils</code> 脱敏 + <code>H5ResponseBodyAdvice</code> 响应加解密），但日志直接输出可还原身份的 token 明文（<code>TokenServiceImpl.java:159</code>、<code>UserServiceImpl.java:285</code>，<code>response_leak.json</code> LEAK-002/003）；匿名接口中 <code>certNo</code>/<code>mobile</code> 原样传下游 21 处未见绑定。</p></div>
+<div class="flip-block new"><h4>本次为什么转为符合</h4><p>新 §2.7.3 明确写明“上次审计的 token 全文日志 2 处已修复”；本次 <code>response_leak_scan</code> 泄露风险从 4 降到 2；同时 2.7.3 仍列有 2 处敏感日志并保持红线不符合。判定矩阵记 2.7.2 为“符合”。</p></div>
+</div>
+<p class="flip-caveat"><strong>残余提示：</strong>2.7.3 仍为红线不符合（残留 SM2 私钥 hex 日志与 SFTP 私钥文件路径日志）；<code>identity_flow</code> 未绑定候选 25 条仍需确认，匿名接口仍有 38 个。2.7.2 的“符合”不意味着日志与身份数据问题全部清除。</p>
+</article>
+</section>

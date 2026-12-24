@@ -13,7 +13,7 @@ output is the machine-readable input for downstream vulnerability lookups
 
 Usage:
     python3 scan_stack.py <project_root> [--json OUT.json] [--md OUT.md]
-                          [--quiet] [--no-color] [--max-bytes N]
+                          [--quiet] [--max-bytes N]
 
 Exit codes:
     0  success

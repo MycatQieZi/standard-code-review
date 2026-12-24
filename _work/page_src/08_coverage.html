@@ -1,0 +1,71 @@
+<section class="content-section" id="coverage" data-title="检测器与覆盖">
+<div class="section-heading"><div class="section-number">08</div><div><span class="section-kicker">DETECTORS · COVERAGE · BLIND SPOTS</span><h2>检测器与覆盖：候选在变多，盲区还在</h2><p>两次都跑了 27 步中的 25 步；步骤 21 传递依赖解析与步骤 24 许可证/恶意包检查两次都未执行，所以缺陷类 D14（供应链）仍为部分覆盖。两次也都没有网关/WAF 证据，匿名入口可达性仍不可判。</p></div></div>
+
+<div class="callout neutral"><strong>覆盖总览（两次相同）：</strong>15 类缺陷中<strong>已覆盖 14、部分覆盖 1（D14）、缺口 0、未执行 0</strong>；规则判定 41 条中未执行 0 条。覆盖状态不等于风险消失：失败或未执行的检测器必须由人工/红队/外部证据补位。</div>
+
+<h3 class="subheading" id="detectors">检测器执行对照</h3>
+<div class="table-wrap">
+<table class="data-table cmp-table detector-table" aria-label="检测器两次审计命中对照">
+<thead><tr><th scope="col">检测器</th><th scope="col">上次（2026-12-18）</th><th scope="col">本次（2026-12-23）</th><th scope="col">明细 / 变化</th></tr></thead>
+<tbody>
+<tr><td><code>auth_coverage</code><br><span class="small">鉴权覆盖</span></td><td>已执行 · 46</td><td>已执行 · 38</td><td>接口 129→129；匿名接口 46→38；透传/代理型 2→6；匿名且透传 1→0</td></tr>
+<tr><td><code>exposure_scan</code><br><span class="small">暴露面与开关</span></td><td>已执行 · 102</td><td>已执行 · 104</td><td>测试开关分支 55→56；明文 http 地址 31→31；测试开关 4→5；固定常量比较 4→4；CORS 通配 4→4；直通/后门常量 3→3；管理/调试端点 1→1</td></tr>
+<tr><td><code>mechanism_checks</code><br><span class="small">机制体检</span></td><td>已执行 · 8</td><td>已执行 · 6</td><td>风险 7→5；未见异常 2→4；未确认 2→2；提示 1→1（按报告原文分类，不做合计）</td></tr>
+<tr><td><code>identity_flow</code><br><span class="small">身份参数溯源</span></td><td>已执行 · 21</td><td>已执行 · 25</td><td>方法 160→159；未绑定候选 21→25；有上下文但字段仍被用 20→20；已与上下文比对 22→23</td></tr>
+<tr><td><code>sink_scan</code><br><span class="small">source→sink 候选</span></td><td>已执行 · 75</td><td>已执行 · 76</td><td>候选 75→76（参数直达 73→74）；日志拼接 8→9；SSRF·外部请求 60→60；文件与路径 7→7</td></tr>
+<tr><td><code>deps_resolve</code><br><span class="small">传递依赖解析</span></td><td>无产物 · 0<br><span class="small">未执行</span></td><td>无产物 · 0<br><span class="small">未执行</span></td><td>两次都未找到 mvn，且未提供 <code>--tree-file</code>；stack 中未解析版本 41 个</td></tr>
+<tr><td><code>history_secrets</code><br><span class="small">历史提交密钥</span></td><td>已执行 · 23</td><td>已执行 · 23</td><td>扫描提交 300→300；命中 23→23（已脱敏）</td></tr>
+<tr><td><code>gateway_evidence</code><br><span class="small">网关/WAF 证据</span></td><td>已执行 · 0</td><td>已执行 · 0</td><td>两次均未发现配置证据；匿名入口对外可达性不可判</td></tr>
+<tr><td><code>bug_scan</code><br><span class="small">D13 代码级缺陷</span></td><td>已执行 · 303</td><td>已执行 · 317</td><td>扫描文件 372→375；资源未关闭 4→4；链式 <code>getX().equals</code> 291→304；异常吞噬返回原值 8→9</td></tr>
+<tr><td><code>biz_logic_checklist</code><br><span class="small">D07 业务逻辑清单</span></td><td>已执行 · 16</td><td>已执行 · 16</td><td>扫描方法 4729→4770；业务域 6→6；检查项 16（高风险 10→10），无逐项关闭结论</td></tr>
+<tr><td><code>response_leak_scan</code><br><span class="small">D12 敏感信息泄露</span></td><td>已执行 · 4</td><td>已执行 · 2</td><td>扫描文件 372→375；检出泄露风险 4→2；按类型均为日志打印敏感变量</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">检测器“命中”是原始候选/检出的数量，不等于可利用漏洞数或不符合项数；例如 <code>sink_scan</code> 的“参数直达”只表示同方法参数出现在 sink 语句，仍须与来源、鉴权、上下文结合判定。</p>
+
+<h3 class="subheading" id="coverage-matrix">缺陷类覆盖矩阵（15 类）</h3>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="15 类缺陷覆盖矩阵两次对照">
+<thead><tr><th scope="col">编号</th><th scope="col">缺陷类</th><th scope="col">层级</th><th scope="col">检测器</th><th scope="col">上次命中</th><th scope="col">本次命中</th><th scope="col">状态</th></tr></thead>
+<tbody>
+<tr><td>D01</td><td>鉴权缺失/默认放行</td><td>L1</td><td><code>auth_coverage</code></td><td>46</td><td>38</td><td>已覆盖</td></tr>
+<tr><td>D02</td><td>越权/身份参数可篡改（IDOR）</td><td>L2</td><td><code>identity_flow</code></td><td>21</td><td>25</td><td>已覆盖</td></tr>
+<tr><td>D03</td><td>任意参数透传/代理越权（含 SSRF）</td><td>L2</td><td><code>auth_coverage</code></td><td>46</td><td>38</td><td>已覆盖</td></tr>
+<tr><td>D04</td><td>签名/验签机制失效</td><td>L3</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D05</td><td>会话/令牌机制</td><td>L3</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D06</td><td>认证/口令/防爆破</td><td>L3</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D07</td><td>业务逻辑/状态机/幂等</td><td>L4</td><td><code>biz_logic_checklist</code></td><td>16</td><td>16</td><td>已覆盖</td></tr>
+<tr><td>D08</td><td>加密实现（模式/IV/随机数/密钥）</td><td>L0</td><td><code>mechanism_checks</code></td><td>8</td><td>6</td><td>已覆盖</td></tr>
+<tr><td>D09</td><td>注入（SQL/命令/模板/表达式/XXE/日志）</td><td>L0</td><td><code>sink_scan</code></td><td>75</td><td>76</td><td>已覆盖</td></tr>
+<tr><td>D10</td><td>文件上传/下载与路径</td><td>L0</td><td><code>sink_scan</code></td><td>75</td><td>76</td><td>已覆盖</td></tr>
+<tr><td>D11</td><td>配置与开关/暴露面</td><td>L1</td><td><code>exposure_scan</code></td><td>102</td><td>104</td><td>已覆盖</td></tr>
+<tr><td>D12</td><td>敏感信息泄露（日志/响应/异常）</td><td>L0</td><td><code>response_leak_scan</code></td><td>4</td><td>2</td><td>已覆盖</td></tr>
+<tr><td>D13</td><td>代码级缺陷（异常/空指针/并发/资源）</td><td>L4</td><td><code>bug_scan</code></td><td>303</td><td>317</td><td>已覆盖</td></tr>
+<tr><td>D14</td><td>供应链（传递依赖/恶意包/许可证）</td><td>L0</td><td><code>deps_resolve</code>、<code>history_secrets</code></td><td>23</td><td>23</td><td><strong>部分覆盖</strong>（仅规则/人工）</td></tr>
+<tr><td>D15</td><td>架构信任边界（内部接口/管理口暴露）</td><td>L1</td><td><code>auth_coverage</code>、<code>gateway_evidence</code></td><td>46</td><td>38</td><td>已覆盖</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">两次汇总均为：已覆盖 14 ｜ 部分覆盖 1 ｜ 缺口 0 ｜ 未执行 0。D14 两次均标“部分覆盖（仅规则/人工）”，补位要求是补齐未执行检测器的前置条件后重跑；未执行部分不得视为已覆盖。</p>
+
+<h3 class="subheading" id="manual">人工复核、未执行步骤与证据盲区</h3>
+<div class="three-grid">
+<div class="info-box"><h3>人工复核范围</h3><ul class="clean-list"><li><strong>上次：</strong>复核 23 / 372 个主源码文件（6.2%）；未覆盖 bug_scan 的 303 项候选、identity_flow 21 处未绑定候选（当时未逐条业务确认）、asset/trade 业务域资金计算逻辑（清单 16 项）、etrade-integration 的 ZyztClient 出站调用细节。</li><li><strong>本次：</strong>复核 29 / 375 个主源码文件（7.7%）；未覆盖 bug_scan 候选（未逐条分诊）、asset/trade 业务域资金计算与状态机细节、etrade-integration 的 ZyztClient 出站调用细节、56 处 h5Test 测试数据分支的具体业务影响。</li><li>两次复核均集中于鉴权、验签、会话、加密、密钥管理、日志链路；业务领域逻辑只做清单级核对。</li></ul></div>
+<div class="info-box"><h3>未执行与不可见证据</h3><ul class="clean-list"><li>步骤 21 传递依赖解析、步骤 24 许可证与恶意包检查两次均未执行；41 个组件版本仍未解析（依赖查询跳过 42 个未解析版本）。</li><li>两次 gateway/WAF 证据均为 0：匿名入口是否对外可达不可判；中台侧验签、频控与锁定策略不可见。</li><li>报告汇总记“许可证检查 0 项发现”，但 <code>license_check</code> 对应的步骤 24 未执行；解读时须结合未执行状态。</li><li>项目内仍未见常态化自动化漏洞比对/静态分析配置（2.10.3 两次均不符合）。</li></ul></div>
+<div class="info-box"><h3>脱敏副本与配置结论</h3><ul class="clean-list"><li>上次：2/42 个敏感配置项为占位符/空值（涉及 2 个文件）；本次：3/49（涉及 3 个文件）。两次均被判定为“疑似脱敏副本”。</li><li>因此“未发现硬编码密钥”“口令合规”等配置类结论对真实仓库不成立，须对真实仓库复核。</li><li>本次新增 <code>application-local.properties</code> 本地 profile，报告按测试环境处理其凭据形态。</li><li>人工判定准入仍需 evidence：符合必须附证据位置；不适用须写实质理由；豁免须附 waiver_ref。</li></ul></div>
+</div>
+
+<h3 class="subheading" id="supply">供应链与漏洞：同样的 5 个 log4j CVE + 新增 1 个 LOW</h3>
+<div class="table-wrap">
+<table class="data-table table-wide" aria-label="本次组件漏洞清单">
+<thead><tr><th scope="col">组件</th><th scope="col">版本</th><th scope="col">CVE</th><th scope="col">严重度</th><th scope="col">修复版本</th><th scope="col">摘要</th></tr></thead>
+<tbody>
+<tr><td>org.apache.logging.log4j:log4j-core</td><td>2.25.3</td><td>CVE-2026-34477 / 34478 / 34479 / 34480</td><td>MEDIUM</td><td>2.25.4</td><td>TLS 校验、日志注入、桥接/XmlLayout 丢事件等</td></tr>
+<tr><td>org.apache.logging.log4j:log4j-api</td><td>2.25.3</td><td>CVE-2026-49844</td><td>MEDIUM</td><td>2.25.5, 2.26.1</td><td>非有限浮点数编码问题</td></tr>
+<tr><td>com.github.ulisesbocchio:jasypt-spring-boot</td><td>3.0.5</td><td>CVE-2026-9370</td><td>LOW</td><td>—</td><td>单向哈希未加盐（本分支新增依赖）</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">上次查询 40 个组件、命中漏洞组件 2 个、漏洞 5 条（全部 MEDIUM）；本次查询 41 个、命中 3 个、漏洞 6 条（MEDIUM 5 + LOW 1）。两次均未升级；本次新增的 jasypt-spring-boot 是本分支为配置加密引入的依赖。</p>
+</section>

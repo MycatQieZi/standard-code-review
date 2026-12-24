@@ -197,14 +197,19 @@ def main():
 
         rt_in = os.path.join(tmp, "rt_in.json")
         with open(rt_in, "w", encoding="utf-8") as fh:
-            json.dump({"paths": [{"id": "ATK-01", "title": "t", "goal": "g", "prerequisites": [], "steps": [
-                {"action": "a", "evidence": {"file": "src/main/java/demo/AuthService.java", "line": 5}}],
+            json.dump({"schema": "code-audit/attack-paths/v2",
+                       "meta": {"target_commit": "selftest-commit", "reviewer": "tester",
+                                "reviewed_at": "2026-12-24T00:00:00+08:00"},
+                       "paths": [{"id": "ATK-01", "title": "t", "goal": "g", "prerequisites": [], "steps": [
+                {"action": "a", "evidence": {"file": "src/main/java/demo/AuthService.java", "line": 5,
+                                             "snippet": '        if ("88888888".equals(mobile)) {'}}],
                 "impact": "i", "difficulty": "低", "impact_level": "高", "confidence": "已证实",
                 "rule_refs": ["2.5.1"], "fix": "f", "verify": "v"}],
                 "bugs": [{"id": "BUG-01", "type": "异常吞噬", "title": "b", "file": "src/main/java/demo/AuthService.java",
-                          "line": 6, "why": "w", "trigger": "t", "fix": "f", "rule_refs": ["2.8.3"],
+                          "line": 6, "snippet": '            return "ok";', "why": "w", "trigger": "t", "fix": "f", "rule_refs": ["2.8.3"],
                           "confidence": "已证实", "severity": "high"}]}, fh)
         rp_ = subprocess.run([sys.executable, os.path.join(SCRIPTS, "redteam.py"), "--root", FIXTURE, "--paths", rt_in,
+                             "--target-commit", "selftest-commit",
                              "--judgment", os.path.join(tmp, "j2.json"), "--out", os.path.join(tmp, "redteam.md"),
                              "--json", os.path.join(tmp, "redteam.json"), "--quiet"],
                             capture_output=True, text=True)

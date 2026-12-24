@@ -1,0 +1,32 @@
+{
+  "schema": "code-audit/attack-paths/v2",
+  "meta": {
+    "project": "demo",
+    "assessor": "复核人",
+    "target_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "reviewer": "复核人",
+    "reviewed_at": "2026-12-24T16:00:00+08:00"
+  },
+  "paths": [
+    {
+      "id": "ATK-01",
+      "title": "匿名接口转发未授权请求",
+      "goal": "访问未授权下游数据",
+      "prerequisites": ["网关未补充鉴权"],
+      "steps": [
+        {"action": "请求匿名转发接口", "evidence": [{
+          "file": "src/main/java/demo/Demo.java", "line": 18,
+          "snippet": "return restTemplate.postForObject(url, body, String.class);"
+        }]}
+      ],
+      "impact": "可能读取越权业务数据",
+      "difficulty": "低",
+      "impact_level": "高",
+      "confidence": "待验证",
+      "rule_refs": ["2.5.1"],
+      "fix": "补充鉴权和参数白名单",
+      "verify": "只读核对网关路由与鉴权配置"
+    }
+  ],
+  "bugs": []
+}

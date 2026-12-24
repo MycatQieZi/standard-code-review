@@ -1,0 +1,19 @@
+{
+  "schema": "code-audit/review-plan/v1",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "mode": "incremental",
+  "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "requires_full": [],
+  "scan_files": ["src/main/java/demo/Demo.java"],
+  "removed_files": [],
+  "renames": {},
+  "changed_files": ["src/main/java/demo/Demo.java"],
+  "history_files": ["src/main/java/demo/Demo.java"],
+  "recheck_files": ["src/main/java/demo/Demo.java"],
+  "inherited_files": ["src/main/java/demo/Other.java"],
+  "not_reviewed": [],
+  "not_rechecked_detectors": ["auth_coverage", "bugscan"],
+  "limitations": ["阶段2只重新执行局部规则初筛；其他检测维度保留基线快照，不视为本轮重新验证。"],
+  "summary": {"scan_files": 1, "removed_files": 0, "recheck_files": 1, "inherited_files": 1, "not_reviewed": 0}
+}

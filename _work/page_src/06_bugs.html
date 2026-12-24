@@ -1,0 +1,97 @@
+<section class="content-section" id="bugs" data-title="代码级 Bug：6 → 7">
+<div class="section-heading"><div class="section-number">06</div><div><span class="section-kicker">CODE-LEVEL BUGS · 6 → 7</span><h2>代码级 Bug：6 → 7，新增集中在配置与供应链</h2><p>代码级 Bug 是实现缺陷，报告明确它不直接产生三态判定；它与规范不符合项、攻击链一起进入整改优先序。本次 7 个 Bug 均为“已证实”。</p></div></div>
+
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="旧版与新版代码级 Bug 对照">
+<thead><tr><th scope="col">上次 Bug</th><th scope="col">上次问题（摘要）</th><th scope="col">本次对应</th><th scope="col">依据 / 说明</th></tr></thead>
+<tbody>
+<tr><td>BUG-01</td><td>AESUtil 默认 ECB + 硬编码密钥常量 + SHA1PRNG 旧派生</td><td><strong>BUG-01（未整改）</strong></td><td>新 §3.6 BUG-01 标注“未整改”，并补充使用点 <code>AbstractBaseService.java:258</code></td></tr>
+<tr><td>BUG-02</td><td>PwdEncryptUtils：SM2 私钥明文入库且被日志完整输出</td><td><strong>存储已加密；日志残留为 BUG-04</strong></td><td>复核说明“SM2 私钥加密存储”核实到位；新 §3.6 BUG-04 只列日志输出</td></tr>
+<tr><td>BUG-03</td><td>TokenServiceImpl：token 明文与 SFTP 私钥信息写入日志</td><td><strong>token 日志已修复；SFTP 路径残留为 BUG-05</strong></td><td>新 §2.7.3 写明“上次审计的 token 全文日志 2 处已修复”；新 §3.6 BUG-05</td></tr>
+<tr><td>BUG-04</td><td>UserServiceImpl：越权防护的 custNo/bangFlag 比对被注释停用</td><td><strong>已修复（无对应）</strong></td><td>复核说明“越权比对已激活”核实到位</td></tr>
+<tr><td>BUG-05</td><td>UserController @CrossOrigin 未限定 origin（等价任意来源）</td><td><strong>BUG-06（4 处）</strong></td><td>新 §3.6 BUG-06：<code>UserController.java:367</code>、<code>:380</code>、<code>:392</code> + <code>ZyToWechatContorller.java:25</code></td></tr>
+<tr><td>BUG-06</td><td>SignatureUtil：MAC 实例 ThreadLocal 缓存永不回收</td><td><strong>新清单未列</strong></td><td>本次报告没有单独说明其处置；不能仅凭“未列出”断言已修复</td></tr>
+<tr><td>—</td><td>新编号：明文数据库口令 / h5 AES 密钥 / git 历史凭据</td><td><strong>BUG-02</strong></td><td>新 §3.6；旧 §2.6.2 已记录相关残留，但旧 Bug 清单未单列</td></tr>
+<tr><td>—</td><td>新编号：log4j 5 个 MEDIUM 未升级 + jasypt-spring-boot 1 个 LOW</td><td><strong>BUG-03</strong></td><td>新 §3.6；旧 §2.10.1 已记录 log4j 5 个 MEDIUM，本次新增 jasypt LOW</td></tr>
+<tr><td>—</td><td>新编号：<code>/user/sfzUpload</code> 无扩展名/大小/MIME 白名单</td><td><strong>BUG-07</strong></td><td>新 §3.6；旧 §2.3.3 已有同一上传缺口，本次按 Bug 编号列出</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">新旧 Bug 编号不保证同号同义（例如旧 BUG-02 是 SM2 私钥日志，新 BUG-02 是明文配置），因此不要直接按编号对比，需看位置与问题。</p>
+
+<h3 class="subheading">本次 7 个代码级 Bug（均“已证实”）</h3>
+<div class="bug-list">
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-01</span><h3>加密/凭据 · AES 默认 ECB + 硬编码密钥 + SHA1PRNG 旧派生</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>fsp-core/src/main/java/com/ect/fsp/core/utils/secret/AESUtil.java:38</code></p>
+<p><strong>问题：</strong><code>:24</code> 硬编码 32 位密钥常量 <code>encodeRules</code>；<code>:38/:94</code> <code>Cipher.getInstance("AES")</code> 未指定模式即 ECB/PKCS5Padding，相同明文产生相同密文；<code>:107-126</code> 用 SHA-256(常量) 派生密钥并保留 SHA1PRNG 兜底。业务响应字段加解密仍在使用（<code>AbstractBaseService.java:258</code>）。</p>
+<p><strong>触发条件：</strong>任意调用 <code>AESEncode</code>/<code>AESDecode</code> 的接口；密钥公开于源码。</p>
+<div class="bug-fix"><strong>修复：</strong>改 AES/GCM（随机 96bit IV）或 AES/CBC + 随机 IV + HMAC；密钥移出源码，走 KMS/配置注入并立即轮换。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-02</span><h3>加密/凭据 · 数据源口令与 H5 AES 密钥仍为明文</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-web/src/main/resources/application-sit.properties:92</code></p>
+<p><strong>问题：</strong><code>h5.post.aes.key</code> 为明文 16 位 hex（sit:92、uat:98、local:69）；<code>datasource.fcc.password</code> 在 sit:16/uat/gray/prod 仍为明文口令；<code>application-local.properties</code> 另含本地明文口令；git 历史 23 条凭据命中仍未净化。</p>
+<p><strong>触发条件：</strong>任何仓库读权限/日志/备份路径。</p>
+<div class="bug-fix"><strong>修复：</strong>全部改 Jasypt <code>ENC()</code>/KMS 注入；轮换 DB 口令、h5 AES 密钥与 SM2 密钥对（历史泄露者必换）；git 历史凭据 purge 或接受风险留痕。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-03</span><h3>第三方组件 · log4j 5 个 MEDIUM + 新引入 jasypt 1 个 LOW 未升级</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>pom.xml:48</code></p>
+<p><strong>问题：</strong>parent pom 统一 <code>log4j.version=2.25.3</code>；log4j-core 4 个 MEDIUM（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CVE-2026-49844，修复 2.25.5/2.26.1）；本分支新增依赖 jasypt-spring-boot 3.0.5 引入 1 个 LOW（CVE-2026-9370）。</p>
+<p><strong>触发条件：</strong>对应 CVE 触发条件（TLS 校验绕过、日志注入、桥接丢事件、XmlLayout 丢事件、MapMessage 编码等）。</p>
+<div class="bug-fix"><strong>修复：</strong>升级 log4j 至 2.26.1（api+core 同步）、jasypt-spring-boot 至修复版本；升级后回归日志/异步 Appender 行为。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-04</span><h3>敏感信息日志 · SM2 私钥 hex 完整写入 info 日志</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>fsp-core/src/main/java/com/ect/fsp/core/utils/PwdEncryptUtils.java:144</code></p>
+<p><strong>问题：</strong><code>generateKey</code> 内 <code>log.info</code> 打印 <code>privateKeyHex</code> 全文；本分支已无生产调用方（仅测试/开发使用），属残留工具方法，但方法随 fsp-core 生产构件发布，一旦被调用即私钥落日志。</p>
+<p><strong>触发条件：</strong>任何调用该方法的路径 + 日志采集/运维查看。</p>
+<div class="bug-fix"><strong>修复：</strong>删除日志输出或改为仅打印密钥摘要指纹；将该工具方法移出 fsp-core 主构件。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-05</span><h3>敏感信息日志 · SFTP 私钥文件路径完整入日志</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:137</code></p>
+<p><strong>问题：</strong><code>login()</code> 中 <code>log.info</code> 打印私钥文件完整路径（<code>privateKey</code> 变量），暴露密钥文件位置信息。</p>
+<p><strong>触发条件：</strong>任何日志读取路径。</p>
+<div class="bug-fix"><strong>修复：</strong>只打印掩码（最后 3 位）或不打印。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-06</span><h3>配置/默认值 · @CrossOrigin 未限定 origin（4 处）</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/controller/UserController.java:367</code></p>
+<p><strong>问题：</strong>4 处裸 <code>@CrossOrigin</code>，无 <code>allowedOrigins</code>：<code>UserController.java:367</code>、<code>:380</code>、<code>:392</code> 与 <code>ZyToWechatContorller.java:25</code>；任意站点浏览器可跨域调用（这些接口仍需 token/匿名自助，风险有限但暴露 CORS 裸奔面）。</p>
+<p><strong>触发条件：</strong>第三方页面发起跨域请求。</p>
+<div class="bug-fix"><strong>修复：</strong>显式 <code>allowedOrigins</code> 业务域名白名单，或统一由网关 CORS 策略管理。</div>
+</article>
+
+<article class="bug-card">
+<div class="bug-head"><span class="bug-id">BUG-07</span><h3>输入校验 · /user/sfzUpload 上传无扩展名/大小/MIME 白名单</h3><span class="tag tag-red">已证实</span></div>
+<p class="bug-loc"><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:1529</code></p>
+<p><strong>问题：</strong><code>sfzUpload</code> 仅判空即 <code>uploadFileToFtp</code>，无文件类型/大小/Content-Type 校验；缓解：接口挂 <code>@ControllerToken</code>（需有效会话），且被验签豁免（<code>H5SignatureFilter.java:60</code>）。</p>
+<p><strong>触发条件：</strong>已登录会话上传任意类型文件。</p>
+<div class="bug-fix"><strong>修复：</strong>白名单扩展名（jpg/png/jpeg）+ 大小上限 + 魔数校验；FTP 模板名服务端生成（现状已生成 <code>ftpName</code> 则确认不可控）。</div>
+</article>
+</div>
+
+<details class="reason-box">
+<summary>展开：上次 6 个代码级 Bug 清单（旧报告 §3.6）</summary>
+<div class="reason-body">
+<div class="table-wrap"><table class="data-table" aria-label="上次代码级 Bug">
+<thead><tr><th scope="col">ID</th><th scope="col">类型</th><th scope="col">位置</th><th scope="col">问题（摘要）</th></tr></thead>
+<tbody>
+<tr><td>BUG-01</td><td>加密/凭据</td><td><code>AESUtil.java:38</code></td><td>AES 默认 ECB + 硬编码密钥常量 + SHA1PRNG 旧派生</td></tr>
+<tr><td>BUG-02</td><td>加密/凭据</td><td><code>PwdEncryptUtils.java:144</code></td><td>SM2 请求私钥明文入库且被日志完整输出</td></tr>
+<tr><td>BUG-03</td><td>输入校验</td><td><code>TokenServiceImpl.java:159</code></td><td>token 明文与 SFTP 私钥信息写入应用日志</td></tr>
+<tr><td>BUG-04</td><td>认证/权限逻辑</td><td><code>UserServiceImpl.java:1069</code></td><td>越权防护的 <code>custNo</code>/<code>bangFlag</code> 比对被整行注释停用</td></tr>
+<tr><td>BUG-05</td><td>配置/默认值</td><td><code>UserController.java:380</code></td><td><code>@CrossOrigin</code> 未限定 origin（等价任意来源）</td></tr>
+<tr><td>BUG-06</td><td>并发/线程安全</td><td><code>SignatureUtil.java:26</code></td><td>MAC 实例 ThreadLocal 缓存永不回收</td></tr>
+</tbody>
+</table></div>
+</div>
+</details>
+</section>

@@ -1,0 +1,41 @@
+<section class="content-section" id="method" data-title="阅读口径与边界">
+<div class="section-heading"><div class="section-number">01</div><div><span class="section-kicker">SCOPE &amp; METHOD</span><h2>阅读口径：同一把尺子，才谈得上前后</h2><p>两次都是完整审计，不是只复查上次的问题清单：同一项目、同一套 41 条规则、同一规则库 1.0.0、同一 L2 级别，并使用同一份核心准则。先理解判定规则，再看数字变化。</p></div></div>
+
+<div class="three-grid">
+<div class="info-box"><h3>41 条规则</h3><ul class="clean-list"><li><strong>L1 21 条 / L2 20 条</strong>；两次判定矩阵均为 41 条。</li><li>自动化方式：<strong>AUTO 14 / SEMI 19 / MANUAL 8</strong>。</li><li><strong>16 条不可豁免，25 条可按规定申请书面豁免</strong>；红线是不可豁免属性，不等同于严重度标签。</li></ul></div>
+<div class="info-box"><h3>7 个阶段 · 27 步 · 15 类缺陷</h3><ul class="clean-list"><li>流程从项目背景初调、规则初筛，到红队推演、覆盖账本与报告交付。</li><li>两次都有 <strong>2 步未执行</strong>：步骤 21 传递依赖解析、步骤 24 许可证与恶意包检查。</li><li>缺陷类 D01–D15：<strong>已覆盖 14 / 部分覆盖 1（D14 供应链）/ 缺口 0 / 未执行 0</strong>。</li></ul></div>
+<div class="info-box"><h3>同一依据文件</h3><ul class="clean-list"><li>核心准则：《代码编写与安全审计规范.docx》（V1.0）—— 规则与判定的唯一来源。</li><li>规则库 1.0.0；两份报告 §2.2 列出的被引用依据文件相同。</li><li>法律/行政法规、推荐性国家标准、行业标准与国际参考框架的效力不同；依据的性质须按其类别理解（介绍页有完整说明）。</li></ul></div>
+</div>
+
+<h3 class="subheading">结论怎么得出：判定优先级（高 → 低）</h3>
+<div class="decision-grid">
+<div class="decision-card" style="--decision:var(--red)"><h3>1 · 不通过</h3><p>任一不可豁免红线条款被判定为不符合；红线 waived 也无效。</p></div>
+<div class="decision-card" style="--decision:var(--amber)"><h3>2 · 有条件通过</h3><p>否则，只要存在任一不符合即为有条件通过；普通不符合与待确认并存时仍走此分支。</p></div>
+<div class="decision-card" style="--decision:var(--violet)"><h3>3 · 未能形成结论</h3><p>没有不符合，但仍有待人工确认或未执行项，不得写通过。</p></div>
+<div class="decision-card" style="--decision:var(--accent)"><h3>4 · 通过</h3><p>其余适用条款全部符合，或有实质理由的不适用；不能由工具未命中直接推出。</p></div>
+</div>
+<p class="table-note">两次审计都落在第 1 档“不通过”。本次有 6 条红线不符合、3 条待人工确认，规则判定未执行 0 条；6 条转为符合不足以改变结论。</p>
+
+<div class="three-grid" style="margin-top:18px">
+<div class="info-box"><h3>人工判定准入</h3><ul class="clean-list"><li>“符合”必须附 evidence 证据位置。</li><li>“不适用”必须有实质理由。</li><li>waived=true 必须附 waiver_ref。</li><li>缺 _review 时不得声称全面人工审查。</li></ul></div>
+<div class="info-box"><h3>红线条款的两层含义</h3><ul class="clean-list"><li>不可豁免属性来自规范；本次 6 条红线均为“红线（不可豁免）”。</li><li>红线不符合会直接触发“不通过”，不能靠普通整改关闭。</li><li>严重度（high/medium）与红线属性是两套标签，不要混读。</li></ul></div>
+<div class="info-box"><h3>趋势不是规范评分</h3><ul class="clean-list"><li>合规度与风险指数仅用于趋势观察。</li><li>不决定符合性结论与门禁，不得称为合规认证。</li><li>红队影响合规须回写 overrides 重跑 judge。</li><li>本页不重新计算任何指标，只引用报告原值。</li></ul></div>
+</div>
+
+<details class="reason-box">
+<summary>展开：规则库挂接的 25 份依据文件（与介绍页一致）</summary>
+<div class="reason-body">
+<p>规则库共挂接 25 份依据文件；两份报告 §2.2 的引用表均列出 20 项，所以两处数量看起来不同。这里沿用介绍页的分类口径：</p>
+<ul class="clean-list">
+<li><strong>法律、行政法规 5 份：</strong>网络安全法（2025 修正，主席令第 61 号）、数据安全法（主席令第 84 号）、个人信息保护法（主席令第 91 号）、密码法（主席令第 35 号）、关键信息基础设施安全保护条例（国务院令第 745 号）。</li>
+<li><strong>国家标准 9 份：</strong>GB/T 22239-2019、GB/T 39412-2020、GB/T 38674-2020、GB/T 34943-2017、GB/T 34944-2017、GB/T 34946-2017、GB/T 43698-2024、GB/T 42884-2023、GB/T 35273-2020。</li>
+<li><strong>金融行业标准 4 份：</strong>JR/T 0071.2-2020、JR/T 0071.5-2020、JR/T 0068-2020、JR/T 0185-2020（银发〔2020〕44 号）。</li>
+<li><strong>国际标准 / 框架 5 份：</strong>OWASP ASVS 5.0.0、OWASP Top 10 2025 A01–A10、NIST SP 800-218 SSDF、ISO/IEC 27001:2022 Annex A 8.28、PCI DSS（规则库未指定版本）。</li>
+<li><strong>其他待补 2 份：</strong>安全编码通用要求、密评要求。</li>
+</ul>
+<p>依据的效力不能混读：法律、行政法规具有约束力；GB/T 与 JR/T 等推荐性标准、国际参考框架的适用性须结合监管、合同或内部制度另行论证；具体结论以规范条款和判定矩阵为准。</p>
+</div>
+</details>
+
+<div class="callout neutral"><strong>本页怎么读“变化”：</strong>只把同一批 41 条规则放在一起比较；问题汇总、攻击链、Bug、检测器候选是不同层次的材料，不能被直接相减或互相替代。红队不产生新的合规判定；本页只描述报告里已经写下的判定和标记。</div>
+</section>

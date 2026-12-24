@@ -1,0 +1,357 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>代码安全审计最终报告 - fsp-parent (domestication_v1.0.2)</title><style>
+:root{--ink:#1b1f24;--muted:#5b6570;--line:#d0d7de;--bg:#fff;--soft:#f6f8fa;--accent:#0b4f8a;}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);font:15px/1.75 "Noto Serif SC","Songti SC",Georgia,"PingFang SC",sans-serif}
+.page{max-width:1020px;margin:32px auto;background:var(--bg);padding:56px 64px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h1{font-size:26px;letter-spacing:1px;text-align:center;margin:0 0 8px}
+h2{font-size:19px;border-left:4px solid var(--accent);padding-left:10px;margin:36px 0 12px}
+h3{font-size:16px;margin:22px 0 8px}
+h4{font-size:1.02em;margin:14px 0 6px;color:#1f2937}
+.meta{color:var(--muted);font-size:13px;text-align:center;margin-bottom:28px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0 18px}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--soft);font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:#fbfcfd}
+blockquote{margin:10px 0;padding:8px 14px;background:var(--soft);border-left:3px solid var(--accent);color:var(--ink)}
+ul,ol{padding-left:22px;margin:8px 0}
+li{margin:4px 0}
+code{background:var(--soft);padding:1px 5px;border-radius:3px;font:13px/1.5 Menlo,Consolas,monospace}
+hr{border:none;border-top:1px solid var(--line);margin:28px 0}
+strong{font-weight:700}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;padding:24px 32px;max-width:none}}
+</style></head><body><div class="page"><h1>代码安全审计最终报告</h1>
+<ul><li>项目：fsp-parent (domestication_v1.0.2)</li><li>被审目录：/Users/zhengyin/项目/zyfund/fsp-parent</li><li>报告时间：2026-12-23T16:33:59+08:00 ｜ 开始时间：2026-12-23T16:33:28+08:00</li><li>适用级别：L2 ｜ 规则库：1.0.0</li><li>流水线：项目背景初调 → 依赖漏洞查询 → 规则初筛 → 符合性判定 → 审计报告 → 攻击面初勘 → 鉴权覆盖 → 匿名接口处置对账 → 暴露面扫描 → 机制体检 → 身份参数溯源 → sink 扩展 → 代码级缺陷 → 业务逻辑清单 → 敏感信息泄露 → 脱敏副本识别 → 外部连接清单 → 密钥凭据清单 → 攻击者视角推演 → 传递依赖 → 历史密钥 → 网关证据 → 许可证检查 → 覆盖账本 → 最终报告 → 简易版问题汇总</li></ul>
+<h2>执行摘要</h2>
+<ul><li><strong>规范符合性结论：不通过</strong> —— 红线项（不可豁免）不符合：2.6.1, 2.6.2, 2.6.5, 2.7.1, 2.7.3, 2.8.4</li><li>三态分布：符合 16 ｜ 不符合 12 ｜ 不适用 10 ｜ 待人工确认 3 ｜ 未执行 0</li><li>攻击者视角：采信攻击链 4 条（已证实 1 条），代码级 Bug 7 个；最优先：ATK-01 H5 验签密钥仍取调用方自填头：签名层可被合法构造</li><li>依赖漏洞：6 条（严重度 {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 5, "LOW": 1, "UNKNOWN": 0}）</li><li>检测覆盖：缺陷类 15 类中已覆盖 14、部分覆盖 1、缺口 0（缺口类须人工/红队补位，见第四章）</li><li>人工复核范围：已复核 29 / 375 个主源码文件（7.7%）；未覆盖模块：bug_scan 候选未逐条分诊（链式判空/异常吞噬/资源未关闭）、asset/trade 业务域资金计算与状态机细节（biz_logic 16 项清单）未深度审查、etrade-integration 的 ZyztClient 出站调用细节未逐行审查、56 处 h5Test 测试数据分支未逐条确认具体业务影响</li><li>复核说明：本分支（domestication_v1.0.2）相对 xc-bugfix 已完成多项安全整改（对照上次审计整改清单核对：匿名透传接口、/sync 入口、登录锁定、短信频控、防枚举、token 日志、SM2 私钥加密存储、越权比对已激活均核实到位）。判定基于静态代码与仓库内配置；网关/WAF 路由与限流、中台侧验签/频控属不可见依赖，已在相应条款标注须外部补证。application-local.properties 为新增本地 profile，其凭据形态按测试环境处理。</li><li><strong>被审目录疑似脱敏副本</strong>：3/49 个敏感配置项为占位符/空值（涉及 3 个文件），被审目录疑似脱敏副本；「未发现硬编码密钥」「口令合规」等配置类结论对真实仓库不成立，须对真实仓库复核（见 sanitization.md）</li></ul>
+<blockquote>需要直接拿去整改的读者请看 <strong>summary_report.md / summary_report.html</strong>（简易版：只列需修复和处理的问题，风险级别高→低 × 问题类型）；本报告为完整证据版。</blockquote>
+<p><strong>流程执行状态：</strong></p>
+<table><thead><tr><th>步骤</th><th>内容</th><th>状态</th><th>产物</th></tr></thead><tbody>
+<tr><td>环境预检</td><td>检查 Python/mvn/git/OSV/网关配置等前置条件</td><td>已执行</td><td><code>env_check.json</code>、<code>env_check.md</code></td></tr>
+<tr><td>项目背景初调</td><td>全技术栈扫描（语言/框架/组件/中间件与版本）</td><td>已执行</td><td><code>stack.json</code>、<code>stack.md</code></td></tr>
+<tr><td>依赖漏洞查询</td><td>OSV 公开漏洞查询（SCA）</td><td>已执行</td><td><code>vulns.json</code>、<code>vulns.md</code></td></tr>
+<tr><td>规则初筛</td><td>AUTO 检测（规范 41 条编写要求）</td><td>已执行</td><td><code>findings.json</code>、<code>findings.md</code></td></tr>
+<tr><td>符合性判定</td><td>三态判定 + 红线否决 + 趋势度量</td><td>已执行</td><td><code>judgment.json</code>、<code>judgment.md</code></td></tr>
+<tr><td>审计报告</td><td>规范 5.4 十一要素 + 5.3 证据清单</td><td>已执行</td><td><code>report.md</code>、<code>report.html</code></td></tr>
+<tr><td>脱敏副本识别</td><td>敏感配置项是否为占位符；疑似脱敏副本时声明配置类结论须对真实仓库复核</td><td>已执行</td><td><code>sanitization.json</code>、<code>sanitization.md</code></td></tr>
+<tr><td>鉴权覆盖分析</td><td>鉴权机制×接口覆盖：匿名入口与透传/代理接口（补规则盲区）</td><td>已执行</td><td><code>auth_coverage.json</code>、<code>auth_coverage.md</code></td></tr>
+<tr><td>D12 敏感信息泄露检测</td><td>响应对象敏感字段 / 异常堆栈回显 / 全局异常处理器 / 日志打印敏感信息</td><td>已执行</td><td><code>response_leak.json</code>、<code>response_leak.md</code></td></tr>
+<tr><td>D13 代码级缺陷检测</td><td>异常吞噬 / 链式空指针 / 资源未关闭 / static SimpleDateFormat / 事务自调用</td><td>已执行</td><td><code>bug_scan.json</code>、<code>bug_scan.md</code></td></tr>
+<tr><td>密钥凭据清单</td><td>密钥/口令/私钥的键名、位置、形态、长度（不含值），供 2.6.2/2.7.1 人工判定取材</td><td>已执行</td><td><code>secrets.json</code>、<code>secrets.md</code></td></tr>
+<tr><td>身份参数溯源</td><td>请求身份字段是否被 token/会话重绑或比对（越权候选）</td><td>已执行</td><td><code>identity.json</code>、<code>identity.md</code></td></tr>
+<tr><td>D07 业务逻辑检查清单</td><td>资金/交易/状态变更/退款/批量/回调/日切/超时 的结构化人工必检项</td><td>已执行</td><td><code>biz_logic.json</code>、<code>biz_logic.md</code></td></tr>
+<tr><td>sink 扩展扫描</td><td>SQL/命令/模板表达式/反序列化/XXE/文件路径/SSRF/日志拼接 的 source→sink 候选</td><td>已执行</td><td><code>sinks.json</code>、<code>sinks.md</code></td></tr>
+<tr><td>外部连接清单</td><td>数据库/中台/缓存/FTP/MQ 等连接目标与出站客户端：信任边界与传输加密盘点</td><td>已执行</td><td><code>outbound.json</code>、<code>outbound.md</code></td></tr>
+<tr><td>攻击面初勘</td><td>入口点 / 鉴权放行配置 / 危险汇聚点</td><td>已执行</td><td><code>surface.json</code>、<code>surface.md</code></td></tr>
+<tr><td>机制体检</td><td>验签/认证/会话/加密机制：有没有、会不会失效（密钥来源/降级/fail-open/频控/锁定/TTL/ECB）</td><td>已执行</td><td><code>mechanism.json</code>、<code>mechanism.md</code></td></tr>
+<tr><td>暴露面与开关扫描</td><td>测试挡板开关 / 调试端点 / CORS / 明文 http / 弱默认口令</td><td>已执行</td><td><code>exposure.json</code>、<code>exposure.md</code></td></tr>
+<tr><td>匿名接口处置对账</td><td>匿名接口 × 人工处置意见对账；未处置项计数，不得默认视为可接受</td><td>已执行</td><td><code>endpoint_disposition.json</code></td></tr>
+<tr><td>攻击者视角推演</td><td>攻击链 + 代码级 Bug，证据逐条回查</td><td>已执行</td><td><code>redteam.md</code>、<code>redteam.html</code>、<code>redteam.json</code></td></tr>
+<tr><td>网关/WAF 证据</td><td>网关与 WAF 配置线索；无证据时声明可达性不可判</td><td>已执行</td><td><code>gateway.json</code>、<code>gateway.md</code></td></tr>
+<tr><td>传递依赖解析</td><td>mvn dependency:tree 证据（缺失时显式 not_executed）</td><td>未执行：本机未找到 mvn，且未提供 --tree-file（可用 mvn dependency:tree -DoutputType=text &gt; tree.txt 后传入）</td><td><code>deps_tree.json</code>、<code>deps_tree.md</code></td></tr>
+<tr><td>历史提交密钥扫描</td><td>git 历史中已删除/遗留的凭据（脱敏）</td><td>已执行</td><td><code>history_secrets.json</code>、<code>history_secrets.md</code></td></tr>
+<tr><td>D14 许可证与恶意包检查</td><td>组件许可证合规性 + 已知恶意包匹配（依赖传递依赖解析）</td><td>未执行：本机未找到 mvn，且未提供 --tree-file（可用 mvn dependency:tree -DoutputType=text &gt; tree.txt 后传入）</td><td><code>license_check.json</code>、<code>license_check.md</code></td></tr>
+<tr><td>检测覆盖账本</td><td>缺陷类 × 检测手段 × 命中 → 覆盖与缺口声明</td><td>已执行</td><td><code>coverage.json</code>、<code>coverage.md</code></td></tr>
+</tbody></table>
+<h2>一、项目背景（背景初调）</h2>
+<ul><li>扫描文件 484 个 ｜ 模块 9 个 ｜ 生态 2 类 ｜ 组件清单 89 条（精确版本 48，范围/未定版本 41）</li><li>版本冲突：0 处</li></ul>
+<table><thead><tr><th>类别</th><th>数量</th></tr></thead><tbody>
+<tr><td>library</td><td>66</td></tr>
+<tr><td>framework</td><td>22</td></tr>
+<tr><td>runtime</td><td>1</td></tr>
+</tbody></table>
+<ul><li>运行时：java 17</li><li>框架/中间件选型（前 12 项）：com.baomidou:mybatis-plus-annotation 3.5.12、com.baomidou:mybatis-plus-extension 3.5.12、com.baomidou:mybatis-plus-spring-boot3-starter 3.5.12、com.github.ulisesbocchio:jasypt-spring-boot 3.0.5、org.mybatis.generator:mybatis-generator-maven-plugin 1.3.2、org.mybatis.spring.boot:mybatis-spring-boot-starter 3.0.5、org.springframework.boot:spring-boot-starter-data-redis 3.5.16、org.springframework.boot:spring-boot-starter-aop、org.springframework.boot:spring-boot-starter-cache、org.springframework.boot:spring-boot-starter-jdbc、org.springframework.boot:spring-boot-starter-log4j2、org.springframework.boot:spring-boot-starter-test（另 4 项见 stack.json）</li></ul>
+<h3>依赖漏洞（OSV/SCA）</h3>
+<ul><li>查询组件 41 个 ｜ 命中漏洞组件 3 个 ｜ 漏洞 6 条 ｜ 查询失败 0 ｜ 未解析版本跳过 42</li><li>严重度分布：{"CRITICAL": 0, "HIGH": 0, "MEDIUM": 5, "LOW": 1, "UNKNOWN": 0}</li></ul>
+<table><thead><tr><th>组件</th><th>版本</th><th>CVE</th><th>严重度</th><th>修复版本</th><th>摘要</th></tr></thead><tbody>
+<tr><td>org.apache.logging.log4j:log4j-core</td><td>2.25.3</td><td>CVE-2026-34480</td><td>MEDIUM</td><td>2.25.4</td><td>Apache Log4j Core: Silent log event loss in XmlLayout due to</td></tr>
+<tr><td>org.apache.logging.log4j:log4j-core</td><td>2.25.3</td><td>CVE-2026-34478</td><td>MEDIUM</td><td>2.25.4</td><td>Apache Log4j Core: log injection in <code>Rfc5424Layout</code> due to s</td></tr>
+<tr><td>org.apache.logging.log4j:log4j-core</td><td>2.25.3</td><td>CVE-2026-34477</td><td>MEDIUM</td><td>2.25.4</td><td>Apache Log4j Core: <code>verifyHostName</code> attribute silently ignor</td></tr>
+<tr><td>org.apache.logging.log4j:log4j-core</td><td>2.25.3</td><td>CVE-2026-34479</td><td>MEDIUM</td><td>2.25.4</td><td>Apache Log4j 1 to Log4j 2 bridge: silent log event loss in L</td></tr>
+<tr><td>com.github.ulisesbocchio:jasypt-spring-boot</td><td>3.0.5</td><td>CVE-2026-9370</td><td>LOW</td><td>—</td><td>jasypt-spring-boot Uses a One-Way Hash without a Salt</td></tr>
+<tr><td>org.apache.logging.log4j:log4j-api</td><td>2.25.3</td><td>CVE-2026-49844</td><td>MEDIUM</td><td>2.25.5, 2.26.1</td><td>Apache Log4j API: Improper encoding of non-finite floating-p</td></tr>
+</tbody></table>
+<h3>供应链与源码外证据（补充）</h3>
+<ul><li>传递依赖：<strong>未解析</strong>（本机未找到 mvn，且未提供 --tree-file（可用 mvn dependency:tree -DoutputType=text &gt; tree.txt 后传入））；stack.json 中未解析版本 41 个，2.10.1 的传递依赖部分须人工补证</li><li>历史提交密钥：扫描提交 300 个，命中 23 处（已脱敏，详见 <code>history_secrets.md</code>）</li><li>网关/WAF 证据：未发现配置证据 —— 匿名入口是否对外可达<strong>不可判</strong>，需部署侧提供网关路由与鉴权配置</li></ul>
+<h2>二、合规审计（规范符合性）</h2>
+<h3>2.1 规范符合性结论</h3>
+<p><strong>不通过</strong></p>
+<blockquote>红线项（不可豁免）不符合：2.6.1, 2.6.2, 2.6.5, 2.7.1, 2.7.3, 2.8.4</blockquote>
+<table><thead><tr><th>判定</th><th>数量</th></tr></thead><tbody>
+<tr><td>符合</td><td>16</td></tr>
+<tr><td>不符合</td><td>12</td></tr>
+<tr><td>不适用</td><td>10</td></tr>
+<tr><td>待人工确认</td><td>3</td></tr>
+<tr><td>未执行</td><td>0</td></tr>
+</tbody></table>
+<p>合规度 51.6% / 风险指数 102 为<strong>实现层趋势度量，非规范评分</strong>，不决定结论与门禁。</p>
+<h3>2.2 审计准则与依据文件</h3>
+<ul><li>核心准则：《代码编写与安全审计规范.docx》（V1.0）—— 规则与判定的唯一来源。</li></ul>
+<table><thead><tr><th>依据文件</th><th>类别</th><th>性质</th><th>涉及条款数</th></tr></thead><tbody>
+<tr><td>OWASP ASVS</td><td>国际规范</td><td>参考</td><td>15</td></tr>
+<tr><td>OWASP Top 10 2025</td><td>国际规范</td><td>参考</td><td>13</td></tr>
+<tr><td>GB/T 38674</td><td>国家标准</td><td>推荐</td><td>11</td></tr>
+<tr><td>JR/T 0071</td><td>行业标准</td><td>强制（金融）</td><td>6</td></tr>
+<tr><td>GB/T 34944-2017</td><td>国家标准</td><td>推荐</td><td>4</td></tr>
+<tr><td>个人信息保护法</td><td>法律</td><td>强制</td><td>4</td></tr>
+<tr><td>PCI DSS</td><td>国际规范</td><td>参考（支付）</td><td>3</td></tr>
+<tr><td>GB/T 34943-2017</td><td>国家标准</td><td>推荐</td><td>2</td></tr>
+<tr><td>GB/T 39412</td><td>国家标准</td><td>强制引用</td><td>2</td></tr>
+<tr><td>GB/T 43698-2024</td><td>国家标准</td><td>推荐</td><td>2</td></tr>
+<tr><td>商业银行 API 安全管理规范</td><td>行业标准</td><td>推荐</td><td>2</td></tr>
+<tr><td>密码法</td><td>法律</td><td>强制</td><td>2</td></tr>
+<tr><td>移动互联网应用程序生命周期安全管理指南</td><td>行业标准</td><td>推荐</td><td>2</td></tr>
+<tr><td>GB/T 22239</td><td>国家标准</td><td>强制引用</td><td>1</td></tr>
+<tr><td>GB/T 34946-2017</td><td>国家标准</td><td>推荐</td><td>1</td></tr>
+<tr><td>JR/T 0068-2020</td><td>行业标准</td><td>强制（网银）</td><td>1</td></tr>
+<tr><td>商业银行应用程序接口安全管理规范</td><td>行业标准</td><td>推荐</td><td>1</td></tr>
+<tr><td>安全编码通用要求</td><td>规范/要求</td><td>推荐</td><td>1</td></tr>
+<tr><td>密评要求</td><td>规范/要求</td><td>推荐</td><td>1</td></tr>
+<tr><td>网络安全法</td><td>法律</td><td>强制</td><td>1</td></tr>
+</tbody></table>
+<h3>2.3 逐条符合性判定矩阵</h3>
+<table><thead><tr><th>规则</th><th>条款</th><th>要求</th><th>判定</th><th>级别</th><th>缺陷级(基础→最终)</th><th>依据</th></tr></thead><tbody>
+<tr><td>R-SEC-2.1.1</td><td>2.1.1</td><td>信任边界外输入白名单校验、服务端执行</td><td>符合</td><td>L1</td><td>high → -</td><td>GB/T 38674 输出净化要求; OWASP ASVS V1、V2; OWASP Top 10 2025 A05 注入</td></tr>
+<tr><td>R-SEC-2.1.2</td><td>2.1.2</td><td>校验前只解码/转义一次</td><td>不适用</td><td>L2</td><td>medium → -</td><td>OWASP ASVS V1.1.1</td></tr>
+<tr><td>R-SEC-2.1.3</td><td>2.1.3</td><td>输出编码按上下文、最后一步执行</td><td>不适用</td><td>L1</td><td>high → -</td><td>OWASP ASVS V1.1.2、V1.2.1</td></tr>
+<tr><td>R-SEC-2.1.4</td><td>2.1.4</td><td>SQL/XML/LDAP/命令参数化，禁止拼接</td><td>符合</td><td>L1</td><td>high → -</td><td>GB/T 38674; OWASP Top 10 2025 A05</td></tr>
+<tr><td>R-SEC-2.1.5</td><td>2.1.5</td><td>禁止重定向到用户可控不可信站点</td><td>符合</td><td>L2</td><td>medium → -</td><td>GB/T 38674</td></tr>
+<tr><td>R-SEC-2.2.1</td><td>2.2.1</td><td>关键业务参数服务端完整性校验</td><td>不符合</td><td>L2</td><td>high → high</td><td>GB/T 34944-2017 关键参数篡改; OWASP ASVS V2</td></tr>
+<tr><td>R-SEC-2.2.2</td><td>2.2.2</td><td>反序列化防护、敏感数据不入序列化对象</td><td>符合</td><td>L2</td><td>high → -</td><td>GB/T 34944-2017 可序列化的类、包含敏感数据; OWASP Top 10 2025 A08</td></tr>
+<tr><td>R-SEC-2.2.3</td><td>2.2.3</td><td>防竞态/越权/重复提交、幂等与并发控制</td><td>符合</td><td>L2</td><td>high → -</td><td>OWASP Top 10 2025 A06 不安全设计; OWASP ASVS V2</td></tr>
+<tr><td>R-SEC-2.3.1</td><td>2.3.1</td><td>安全响应头与 CORS 策略</td><td>不符合</td><td>L2</td><td>medium → medium</td><td>OWASP ASVS V3、V13; OWASP Top 10 2025 A02 安全配置错误</td></tr>
+<tr><td>R-SEC-2.3.2</td><td>2.3.2</td><td>API 服务端授权、防 IDOR/批量拉取</td><td>符合</td><td>L1</td><td>high → -</td><td>OWASP ASVS V4; OWASP Top 10 2025 A01</td></tr>
+<tr><td>R-SEC-2.3.3</td><td>2.3.3</td><td>文件上传白名单/路径穿越防护</td><td>不符合</td><td>L1</td><td>high → high</td><td>GB/T 38674; OWASP ASVS V5</td></tr>
+<tr><td>R-SEC-2.4.1</td><td>2.4.1</td><td>口令不明文存储、传输加密、禁 GET 传敏感参数</td><td>符合</td><td>L1</td><td>high → -</td><td>GB/T 38674; 安全编码通用要求</td></tr>
+<tr><td>R-SEC-2.4.2</td><td>2.4.2</td><td>特权账号 MFA、失败锁定告警</td><td>不适用</td><td>L2</td><td>high → -</td><td>OWASP ASVS V6; PCI DSS Req.8</td></tr>
+<tr><td>R-SEC-2.4.3</td><td>2.4.3</td><td>会话标识安全随机、轮换、Cookie 三属性</td><td>符合</td><td>L1</td><td>high → -</td><td>GB/T 34944-2017 会话永不过期; OWASP ASVS V7</td></tr>
+<tr><td>R-SEC-2.4.4</td><td>2.4.4</td><td>JWT 签名/有效期/签发者校验、禁 none</td><td>不适用</td><td>L2</td><td>high → -</td><td>OWASP ASVS V9</td></tr>
+<tr><td>R-SEC-2.5.1</td><td>2.5.1</td><td>默认拒绝、最小权限、服务端判定</td><td>符合</td><td>L1</td><td>high → -</td><td>GB/T 38674 最小权限; OWASP ASVS V8; OWASP Top 10 2025 A01</td></tr>
+<tr><td>R-SEC-2.5.2</td><td>2.5.2</td><td>垂直/水平越权防护、对象归属校验</td><td>符合</td><td>L1</td><td>high → -</td><td>OWASP ASVS V8; OWASP Top 10 2025 A01</td></tr>
+<tr><td>R-SEC-2.6.1</td><td>2.6.1</td><td>敏感数据加密、禁弱算法</td><td>不符合</td><td>L1</td><td>high → high</td><td>GB/T 38674; 密码法第二十七条; OWASP Top 10 2025 A04</td></tr>
+<tr><td>R-SEC-2.6.2</td><td>2.6.2</td><td>禁止硬编码密钥/口令/私钥</td><td>不符合</td><td>L1</td><td>high → high</td><td>GB/T 38674 禁止硬编码密钥; 商业银行 API 安全管理规范</td></tr>
+<tr><td>R-SEC-2.6.3</td><td>2.6.3</td><td>密码学安全随机数、禁可预测种子</td><td>符合</td><td>L2</td><td>medium → -</td><td>GB/T 38674</td></tr>
+<tr><td>R-SEC-2.6.4</td><td>2.6.4</td><td>商密算法 SM2/3/4 与密评条件</td><td>不适用</td><td>L2</td><td>high → -</td><td>密码法第二十七条; JR/T 0071 §8.1.9.7 b); 密评要求</td></tr>
+<tr><td>R-SEC-2.6.5</td><td>2.6.5</td><td>TLS 1.2+ 与证书校验</td><td>不符合</td><td>L1</td><td>high → high</td><td>OWASP ASVS V12; PCI DSS Req.4</td></tr>
+<tr><td>R-SEC-2.7.1</td><td>2.7.1</td><td>敏感数据范围与信任边界</td><td>不符合</td><td>L1</td><td>high → high</td><td>GB/T 38674; 个人信息保护法第二十八条</td></tr>
+<tr><td>R-SEC-2.7.2</td><td>2.7.2</td><td>个人信息分类、加密/去标识化</td><td>符合</td><td>L2</td><td>high → -</td><td>个人信息保护法第五十一条、第二十八条</td></tr>
+<tr><td>R-SEC-2.7.3</td><td>2.7.3</td><td>日志不记录明文口令/完整卡号/身份证号</td><td>不符合</td><td>L1</td><td>high → high</td><td>个人信息保护法第五十一条; 商业银行 API 安全管理规范日志要求</td></tr>
+<tr><td>R-SEC-2.7.4</td><td>2.7.4</td><td>高风险场景事前 PIA、代码落实措施</td><td>待人工确认</td><td>L2</td><td>high → -</td><td>个人信息保护法第五十五条</td></tr>
+<tr><td>R-SEC-2.7.5</td><td>2.7.5</td><td>开发/测试/生产分离与脱敏</td><td>符合</td><td>L1</td><td>high → -</td><td>JR/T 0071 §7.1.9.4 a)、§8.1.9.4 a)</td></tr>
+<tr><td>R-SEC-2.8.1</td><td>2.8.1</td><td>制定并遵循代码编写安全规范</td><td>不适用</td><td>L1</td><td>medium → -</td><td>JR/T 0071 §8.1.9.4 d); GB/T 22239</td></tr>
+<tr><td>R-SEC-2.8.2</td><td>2.8.2</td><td>资源使用安全、C/C++ 禁不安全函数</td><td>不适用</td><td>L2</td><td>high → -</td><td>GB/T 39412 资源使用安全缺陷; GB/T 34943-2017</td></tr>
+<tr><td>R-SEC-2.8.3</td><td>2.8.3</td><td>并发同步、异常不暴露堆栈</td><td>不符合</td><td>L2</td><td>medium → medium</td><td>GB/T 39412 代码实现安全缺陷; OWASP Top 10 2025 A10</td></tr>
+<tr><td>R-SEC-2.8.4</td><td>2.8.4</td><td>无调试代码/后门/逻辑炸弹/外链</td><td>不符合</td><td>L1</td><td>high → high</td><td>JR/T 0071 §7.1.9.4 c)、§8.1.9.4 g); 移动互联网应用程序生命周期安全管理指南 6.2.4</td></tr>
+<tr><td>R-SEC-2.9.1</td><td>2.9.1</td><td>安全事件日志可追溯、留存≥6个月</td><td>待人工确认</td><td>L1</td><td>high → -</td><td>网络安全法第二十三条; OWASP ASVS V16</td></tr>
+<tr><td>R-SEC-2.9.2</td><td>2.9.2</td><td>日志集中防篡改、异常监测告警</td><td>待人工确认</td><td>L2</td><td>medium → -</td><td>OWASP Top 10 2025 A09; PCI DSS Req.10</td></tr>
+<tr><td>R-SEC-2.9.3</td><td>2.9.3</td><td>错误信息不泄露堆栈/DB 结构/版本</td><td>符合</td><td>L1</td><td>medium → -</td><td>OWASP Top 10 2025 A10</td></tr>
+<tr><td>R-SEC-2.10.1</td><td>2.10.1</td><td>SBOM、漏洞组件不引入、及时升级</td><td>不符合</td><td>L1</td><td>high → high</td><td>GB/T 43698-2024; GB/T 38674 第三方组件评估; OWASP Top 10 2025 A03</td></tr>
+<tr><td>R-SEC-2.10.2</td><td>2.10.2</td><td>第三方代码权限管理、不热更新、交付前恶检</td><td>符合</td><td>L1</td><td>high → -</td><td>移动互联网应用程序生命周期安全管理指南 6.2.4; JR/T 0071 §7.1.9.5 a)、§8.1.9.5 a)</td></tr>
+<tr><td>R-SEC-2.10.3</td><td>2.10.3</td><td>自动化漏洞比对与静态分析、外包源码后门审查</td><td>不符合</td><td>L2</td><td>medium → medium</td><td>GB/T 43698-2024; JR/T 0071 §8.1.9.5 c)</td></tr>
+<tr><td>R-SEC-2.11.1</td><td>2.11.1</td><td>C/C++ 缓冲区溢出等排查</td><td>不适用</td><td>L2</td><td>high → -</td><td>GB/T 34943-2017</td></tr>
+<tr><td>R-SEC-2.11.2</td><td>2.11.2</td><td>Java 九大类漏洞排查（GB/T 34944）</td><td>符合</td><td>L2</td><td>medium → -</td><td>GB/T 34944-2017</td></tr>
+<tr><td>R-SEC-2.11.3</td><td>2.11.3</td><td>C# 源码漏洞测试（GB/T 34946）</td><td>不适用</td><td>L2</td><td>medium → -</td><td>GB/T 34946-2017</td></tr>
+<tr><td>R-SEC-2.11.4</td><td>2.11.4</td><td>网银/移动金融客户端源码审计与 SDK 防护</td><td>不适用</td><td>L2</td><td>high → -</td><td>JR/T 0068-2020; 商业银行应用程序接口安全管理规范</td></tr>
+</tbody></table>
+<h3>2.4 不符合项、分级与理由</h3>
+<table><thead><tr><th>规则</th><th>条款</th><th>问题</th><th>缺陷级</th><th>红线(不可豁免)</th><th>判定理由</th></tr></thead><tbody>
+<tr><td>R-SEC-2.2.1</td><td>2.2.1</td><td>关键业务参数服务端完整性校验</td><td>high</td><td>否</td><td>H5 验签密钥仍直接取自调用方可控的 tradeMode 头（SignatureUtil.java:114-116 getH5Secret 原样返回），攻击者可按相同算法自签（POST 签名串仅含其已知 body、GET 仅含其自填头，SignatureUtil.java:37-51）；签名串无服务端时间戳/nonce 约束；验签异常分支 fail-open（仅记日志后以空串比较）。缓解已落实：sigVersion v1（HmacSHA1）在过滤器硬拒绝（H5SignatureFilter.java:120、:156），且 token（ValidateTokenAspect）仍为第二道门禁。签名作为完整性/防伪层仍可被合法构造，未达规范要求的密钥管理强度</td></tr>
+<tr><td>R-SEC-2.3.1</td><td>2.3.1</td><td>安全响应头与 CORS 策略</td><td>medium</td><td>否</td><td>4 处 @CrossOrigin 未限定 origin（等价任意来源）：ZyToWechatContorller.java:25、UserController.java:367、:380、:392；server.error.include-stacktrace=never 已配置，未见 CSP/HSTS/X-Frame-Options 配置</td></tr>
+<tr><td>R-SEC-2.3.3</td><td>2.3.3</td><td>文件上传白名单/路径穿越防护</td><td>high</td><td>否</td><td>/user/sfzUpload 身份证图片上传仍无扩展名/大小/MIME 白名单校验（UserServiceImpl.java:1529-1546 仅判空后 uploadFileToFtp），该接口挂 @ControllerToken（缓解：需有效会话）且被验签豁免（H5SignatureFilter.java:60）；mapper/pom 路径初筛命中经核为误报</td></tr>
+<tr><td>R-SEC-2.6.1</td><td>2.6.1</td><td>敏感数据加密、禁弱算法</td><td>high</td><td>是</td><td>AESUtil 仍使用 Cipher.getInstance("AES") 默认 ECB 模式（AESUtil.java:38、:94），密钥由硬编码常量 SHA-256 派生并保留 SHA1PRNG 兜底（AESUtil.java:24、:107-126）；已用于业务响应字段加解密（AbstractBaseService.java:258）。ECB 相同明文同密文，且密钥常量公开于源码，等同明文传输</td></tr>
+<tr><td>R-SEC-2.6.2</td><td>2.6.2</td><td>禁止硬编码密钥/口令/私钥</td><td>high</td><td>是</td><td>已整改项：sm2.req.private.key 已改为 Jasypt ENC() 密文（application.properties）；ftp.upload.password 各环境 ENC()；redis 口令改 RSA 加密存储。残留项：datasource.fcc.password 在 sit/uat/gray/prod 四环境仍为明文口令（application-sit.properties:16 等）；h5.post.aes.key 明文 16 位 hex（application-sit.properties:92、application-uat.properties:98、application-local.properties:69）；application-local.properties 含本地明文口令（mysqlAdmin#1 形态，:11/:16 区域）；git 历史 23 条凭据命中仍未净化（history_secrets.json，含旧签名 secret、SM2 私钥历史提交）。SM2 与 h5 AES 密钥未见轮换证据</td></tr>
+<tr><td>R-SEC-2.6.5</td><td>2.6.5</td><td>TLS 1.2+ 与证书校验</td><td>high</td><td>是</td><td>出站通道仍有 31 处明文 http（application-{prod,gray,uat,sit}.properties 中台 http://18.x:35001、UserInterceptor.java:45 http:// 跳转等），FTP 通道为明文 ftp，Redis 未启用 TLS，jdbc 未启用 SSL；缓解因素：均为机构内网段且 Redis 口令已 RSA 加密、Jasypt 启用。代码层无 TLS1.2+ 强制机制</td></tr>
+<tr><td>R-SEC-2.7.1</td><td>2.7.1</td><td>敏感数据范围与信任边界</td><td>high</td><td>是</td><td>信任边界已显著收敛（上次审计缺口已整改：/restful/midware/** 匿名透传、/sync/* 匿名触发均已消除，见 2.5.1），但仍有：38 个匿名接口对外可达性无网关证据（gateway.json 证据 0 条）不可判；/zytoetrade/zhywtqyjgbc 匿名且接收原始参数直传中台，验签依赖中台侧（ZyToWechatContorller.java:24-27），属源码外信任依赖；敏感数据（证件号/手机号）在匿名自助流程中原样入下游</td></tr>
+<tr><td>R-SEC-2.7.3</td><td>2.7.3</td><td>日志不记录明文口令/完整卡号/身份证号</td><td>high</td><td>是</td><td>残留 2 处敏感日志：SM2 私钥 hex 完整写入 info 日志（PwdEncryptUtils.java:144 generateKey 方法，本分支无生产调用方，为开发测试工具方法，但方法随 fsp-core 生产构件发布）；SFTP 私钥文件路径完整入日志（etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:137）。上次审计的 token 全文日志 2 处已修复</td></tr>
+<tr><td>R-SEC-2.8.3</td><td>2.8.3</td><td>并发同步、异常不暴露堆栈</td><td>medium</td><td>否</td><td>Exceptions.java:34 异常信息疑似直接返回；bug_scan.json 检出异常吞噬候选若干项未见统一处置；缓解：server.error.include-stacktrace=never（application.properties:29）+ 全局异常统一 WeChatBizException 错误码</td></tr>
+<tr><td>R-SEC-2.8.4</td><td>2.8.4</td><td>无调试代码/后门/逻辑炸弹/外链</td><td>high</td><td>是</td><td>生产构件内仍保留测试直通后门代码路径共 3 处：requestNo=88888888 + h5Test=1 时免短信核验进入改密流程——重置登录密码（PasswordServiceImpl.java:68）、修改交易密码（UserServiceImpl.java:1175）、手机号换密（UserServiceImpl.java:2194）；另有 h5Test 测试数据分支约 56 处（exposure.json）。当前五环境 h5Test=0（开关级缓解有效），但后门代码仍随生产包发布，误配置/环境串配即成改密绕过后门</td></tr>
+<tr><td>R-SEC-2.10.1</td><td>2.10.1</td><td>SBOM、漏洞组件不引入、及时升级</td><td>high</td><td>否</td><td>log4j 2.25.3（pom.xml:48 parent 属性统一管理）：log4j-core 4 个 MEDIUM CVE（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CVE-2026-49844，修复 2.25.5/2.26.1）；本分支新增 jasypt-spring-boot 3.0.5 引入 1 个 LOW。均未升级</td></tr>
+<tr><td>R-SEC-2.10.3</td><td>2.10.3</td><td>自动化漏洞比对与静态分析、外包源码后门审查</td><td>medium</td><td>否</td><td>本次审计已执行 OSV 漏洞比对与静态规则扫描，但项目仓库内未见常态化的自动化漏洞比对/静态分析 CI 配置，持续性要求无法由代码证实</td></tr>
+</tbody></table>
+<h3>2.5 不适用条款及理由</h3>
+<ul><li>2.1.2 校验前只解码/转义一次：纯 JSON BFF 接口，无 HTML/模板/URL 多层解码场景，不存在校验前多次解码的输入链</li><li>2.1.3 输出编码按上下文、最后一步执行：系统无 HTML 输出（响应全部为 JSON），不存在按上下文输出编码的场景；无模板渲染</li><li>2.4.2 特权账号 MFA、失败锁定告警：本系统为面向个人客户的 H5 自助服务，无特权账号/运维管理台体系；登录失败锁定在 2.4.1 判定中已覆盖</li><li>2.4.4 JWT 签名/有效期/签发者校验、禁 none：系统未使用 JWT，会话凭证为服务端 Redis 不透明 token（TokenServiceImpl.java:82-101），JWT 签名算法/iss/none 校验要求无适用对象</li><li>2.6.4 商密算法 SM2/3/4 与密评条件：本系统传输加密已采用国密 SM2（请求/响应体加解密，PwdEncryptUtils.java:1-106 + BouncyCastle sm2p256v1），不涉及 SM3 摘要/SM4 对称加密的使用场景；本次审计范围未收到密评项目书对算法套件的强制要求声明</li><li>2.8.1 制定并遵循代码编写安全规范：流程性要求（制定并遵循规范文档），代码审查产物无法判定制度存在性与执行记录，须由制度文档审查覆盖</li><li>2.8.2 资源使用安全、C/C++ 禁不安全函数：项目无 C/C++ 源码（技术栈全为 Java 17/Maven，stack.json）；Java 资源使用安全在 2.8.3 与 bug_scan 候选清单中承接</li><li>2.11.1 C/C++ 缓冲区溢出等排查：项目无 C/C++ 源码（stack.json 技术栈为 Java 17/Node 无 C 系代码）</li><li>2.11.3 C# 源码漏洞测试（GB/T 34946）：项目无 C# 源码（stack.json 技术栈为 Java 17）</li><li>2.11.4 网银/移动金融客户端源码审计与 SDK 防护：本项目为服务端基金 H5 BFF（etrade 对接中台），不含网银/移动金融客户端源码与 SDK 防护对象</li></ul>
+<h3>2.6 待人工确认 / 未执行</h3>
+<p>共 3 项未形成结论（待人工确认 3、未执行 0）。未形成结论的条款<strong>不参与「通过」判定</strong>，须按核对清单补做：</p>
+<table><thead><tr><th>规则</th><th>条款</th><th>要求</th><th>当前</th><th>自动化</th></tr></thead><tbody>
+<tr><td>R-SEC-2.7.4</td><td>2.7.4</td><td>高风险场景事前 PIA、代码落实措施</td><td>待人工确认</td><td>MANUAL</td></tr>
+<tr><td>R-SEC-2.9.1</td><td>2.9.1</td><td>安全事件日志可追溯、留存≥6个月</td><td>待人工确认</td><td>SEMI</td></tr>
+<tr><td>R-SEC-2.9.2</td><td>2.9.2</td><td>日志集中防篡改、异常监测告警</td><td>待人工确认</td><td>MANUAL</td></tr>
+</tbody></table>
+<h2>三、攻击者视角（红队推演）</h2>
+<h3>3.1 攻击面初勘</h3>
+<ul><li>对外入口点 133 个 ｜ 鉴权/放行配置命中 26 处</li><li>危险汇聚点：命令执行 0；SQL 拼接 3；反序列化 1；文件上传/下载 16；SSRF/外部调用 24；XXE/XML 2；表达式/动态执行 0；弱算法 21；硬编码凭据 0；日志打敏感字段 2；弱随机数 8</li></ul>
+<h3>3.2 鉴权覆盖分析（补规则盲区）</h3>
+<ul><li>接口 129 个 ｜ 未被鉴权机制覆盖 38 个 ｜ 透传/代理型接口 6 个 ｜ <strong>匿名且透传 0 个</strong></li><li>识别到的鉴权机制：@ControllerToken</li></ul>
+<h3>3.3 身份参数溯源（越权候选，L2）</h3>
+<ul><li>方法 159 个涉及请求身份字段 ｜ <strong>未绑定候选 25</strong> ｜ 有上下文但字段仍被用 20 ｜ 已与上下文比对 23</li></ul>
+<table><thead><tr><th>方法</th><th>字段</th><th>来源</th><th>位置</th><th>代码</th></tr></thead><tbody>
+<tr><td>resetByAddCard</td><td>certNo</td><td>DTO(ResetByAddCardParam)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/password/impl/PasswordServiceImpl.java:48</code></td><td><code>cxkhbhIn.setCertId(param.getCertNo());</code></td></tr>
+<tr><td>reset</td><td>certNo</td><td>DTO(ResetParam)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/password/impl/PasswordServiceImpl.java:94</code></td><td><code>pdzczjsfkkhIn.setCertNo(param.getCertNo());</code></td></tr>
+<tr><td>reset</td><td>certNo</td><td>DTO(ResetParam)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/password/impl/PasswordServiceImpl.java:104</code></td><td><code>String custNo = (String) redisService.get(RedisKey.resetPwdCust(param.getCertNo(</code></td></tr>
+<tr><td>reset</td><td>custNo</td><td>DTO(ResetParam)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/password/impl/PasswordServiceImpl.java:118</code></td><td><code>yhklbzsIn.setCustNo(param.getCustNo());</code></td></tr>
+<tr><td>reset</td><td>certNo</td><td>DTO(ResetParam)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/password/impl/PasswordServiceImpl.java:139</code></td><td><code>paramMap.put("certNo", param.getCertNo());</code></td></tr>
+<tr><td>jyzh</td><td>tradeAcco</td><td>DTO(JyzhIn)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/trade/impl/TradeServiceImpl.java:74</code></td><td><code>jyzhIn.setOtherTradeAcco(getShortTradeacco(jyzhIn.getTradeAcco()));</code></td></tr>
+<tr><td>pdzczjsfkkhV2</td><td>certNo</td><td>DTO(PdzczjsfkkhIn)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:270</code></td><td><code>cxkhbhIn.setCertId(pdzczjsfkkhIn.getCertNo());</code></td></tr>
+<tr><td>yzmfs</td><td>mobile</td><td>DTO(YzmfsIn)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:436</code></td><td><code>if (freqHit(RedisKey.yzmMobileLimit60s(yzmxyIn.getMobile()), 1, 60)</code></td></tr>
+<tr><td>yzmfs</td><td>mobile</td><td>DTO(YzmfsIn)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:437</code></td><td><code>// freqHit(RedisKey.yzmMobileLimit24h(yzmxyIn.getMobile()), 10, 86400)</code></td></tr>
+<tr><td>yzmfs</td><td>mobile</td><td>DTO(YzmfsIn)</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:440</code></td><td><code>mask4(yzmxyIn.getMobile()), getIpAddress());</code></td></tr>
+</tbody></table>
+<p>（仅列前 10 条，完整 25 条见 <code>identity.md</code>）</p>
+<blockquote>未绑定仅表示「未见 token/会话身份绑定或比对」，须人工确认（本人操作带 custNo 属正常业务）。</blockquote>
+<h3>3.4 sink 扩展候选（source→sink，L2）</h3>
+<ul><li>候选 76 条（参数直达 74）：日志拼接 9；SSRF·外部请求 60；文件与路径 7</li></ul>
+<table><thead><tr><th>类别</th><th>位置</th><th>来源</th><th>代码</th></tr></thead><tbody>
+<tr><td>日志拼接</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/ClientUtil.java:25</code></td><td>参数 data</td><td><code>log.info("请求数据:"+data);</code></td></tr>
+<tr><td>SSRF·外部请求</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/ClientUtil.java:26</code></td><td>参数 path</td><td><code>URL url = new URL(path);</code></td></tr>
+<tr><td>文件与路径</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:225</code></td><td>参数 uploadFile</td><td><code>File file = new File(uploadFile);</code></td></tr>
+<tr><td>文件与路径</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:226</code></td><td>参数 directory、参数 fileName</td><td><code>upload(directory, fileName, new FileInputStream(file));</code></td></tr>
+<tr><td>文件与路径</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:275</code></td><td>参数 saveFile</td><td><code>File file = new File(saveFile);</code></td></tr>
+<tr><td>文件与路径</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:276</code></td><td>参数 downloadFile</td><td><code>sftp.get(downloadFile, new FileOutputStream(file));</code></td></tr>
+<tr><td>SSRF·外部请求</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/asset/impl/AssetServiceImpl.java:236</code></td><td>参数 zccxIn</td><td><code>zyztResponseResult = zyztService.getResponseFromZt(ZyztConstant.INTERFACE_ZCCX, </code></td></tr>
+<tr><td>SSRF·外部请求</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/bank/impl/BankServiceImpl.java:26</code></td><td>参数 bankChangeIn</td><td><code>ZyztResponseResult zyztResponseResult = zyztService.getResponseFromZt(ZyztConsta</code></td></tr>
+<tr><td>日志拼接</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/comm/redis/QueryRateLimiter.java:63</code></td><td>参数 identity、参数 scope</td><td><code>log.warn("[QUERY_RATE_LIMIT] 客户信息查询频控触发：scope={}，identity={}，窗口第 {} 次调用（限 {} 次/{</code></td></tr>
+<tr><td>SSRF·外部请求</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/fund/impl/FundServiceImpl.java:552</code></td><td>参数 xtgzrcxIn</td><td><code>ZyztResponseResult zyztResponseResult = zyztService.getResponseFromZt(ZyztConsta</code></td></tr>
+<tr><td>SSRF·外部请求</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/fund/impl/FundServiceImpl.java:580</code></td><td>参数 cxgzjjIn</td><td><code>ZyztResponseResult zyztResponseResult = zyztService.getResponseFromZt(ZyztConsta</code></td></tr>
+<tr><td>SSRF·外部请求</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/fund/impl/FundServiceImpl.java:598</code></td><td>参数 cxgzjjIn</td><td><code>ZyztResponseResult yhcc = zyztService.getResponseFromZt(ZyztConstant.INTERFACE_Z</code></td></tr>
+</tbody></table>
+<blockquote>参数直达仅表示同方法参数出现在 sink 语句，不等于可利用；完整列表见 <code>sinks.md</code>。</blockquote>
+<h3>3.5 攻击链（按修复优先序）</h3>
+<ul><li>采信 4 条（已证实 1 / 待验证 3）；未采信 0 条。</li></ul>
+<table><thead><tr><th>优先级</th><th>ID</th><th>攻击链</th><th>影响</th><th>难度</th><th>置信度</th><th>对应条款</th><th>修复要点</th></tr></thead><tbody>
+<tr><td>P1</td><td>ATK-01</td><td>H5 验签密钥仍取调用方自填头：签名层可被合法构造</td><td>中</td><td>低</td><td>已证实</td><td>2.2.1, 2.6.2</td><td>密钥改为服务端按渠道分配的高熵密钥（配置/KMS），禁止取自请求参数；签名串纳入服务端可信时间戳与一次性 nonce 并校验有效期；固定 HmacSHA256；异常分支直接 401 终止</td></tr>
+<tr><td>P2</td><td>ATK-03</td><td>test 直通后门：requestNo=88888888 + h5Test=1 时免短信核验改密（3 处残留）</td><td>高</td><td>中</td><td>待验证</td><td>2.8.4, 2.4.1</td><td>删除 88888888 直通分支与 h5Test 测试数据分支，挡板能力移到独立测试模块/Profile 且不进生产 artifact；对生产构件做关键词卡点扫描（88888888/h5Test/挡板）</td></tr>
+<tr><td>P3</td><td>ATK-02</td><td>招行回调 /zytoetrade/zhywtqyjgbc：匿名 + 原始参数直传 + 信任中台验签</td><td>中</td><td>中</td><td>待验证</td><td>2.5.1, 2.7.1, 2.3.1</td><td>回调接口增加服务端验签（证书/共享密钥）或 IP+签名双重校验；报文解析后按 schema 校验；@CrossOrigin 限定 origin 白名单</td></tr>
+<tr><td>P4</td><td>ATK-04</td><td>验证码核验侧无本地尝试上限（发送侧频控已限制撞码空间）</td><td>低</td><td>中</td><td>待验证</td><td>2.4.1</td><td>yzmxy 增加按 requestNo 本地失败计数（3 次即作废该验证码），并确认中台侧是否有同等限制（留证据）</td></tr>
+</tbody></table>
+<blockquote>每条链的完整步骤与代码证据见 <code>redteam.md</code> 附件（本报告只列摘要）。</blockquote>
+<h3>3.6 代码级 Bug 清单（实现缺陷，不直接产生三态判定）</h3>
+<table><thead><tr><th>ID</th><th>类型</th><th>位置</th><th>问题</th><th>修复建议</th><th>置信度</th></tr></thead><tbody>
+<tr><td>BUG-01</td><td>加密/凭据</td><td><code>fsp-core/src/main/java/com/ect/fsp/core/utils/secret/AESUtil.java:38</code></td><td>AES 默认 ECB 模式 + 硬编码密钥常量 + SHA1PRNG 旧派生（未整改）</td><td>改 AES/GCM（随机 96bit IV）或 AES/CBC+随机 IV+HMAC；密钥移出源码走 KMS/配置注入并立即轮换</td><td>已证实</td></tr>
+<tr><td>BUG-02</td><td>加密/凭据</td><td><code>etrade/etrade-web/src/main/resources/application-sit.properties:92</code></td><td>数据源口令与 H5 AES 密钥在 4 套环境配置中仍为明文</td><td>全部改 Jasypt ENC()/KMS 注入；轮换 DB 口令、h5 AES 密钥与 SM2 密钥对（历史泄露者必换）；git 历史凭据 purge 或接受风险留痕</td><td>已证实</td></tr>
+<tr><td>BUG-03</td><td>第三方组件</td><td><code>pom.xml:48</code></td><td>log4j 2.25.3 存在 5 个 MEDIUM CVE，另有新引入 jasypt-spring-boot 3.0.5 的 1 个 LOW</td><td>升级 log4j 至 2.26.1（api+core 同步）、jasypt-spring-boot 至修复版本；升级后回归日志/异步 Appender 行为</td><td>已证实</td></tr>
+<tr><td>BUG-04</td><td>敏感信息日志</td><td><code>fsp-core/src/main/java/com/ect/fsp/core/utils/PwdEncryptUtils.java:144</code></td><td>SM2 私钥 hex 完整写入 info 日志（开发工具方法随生产构件发布）</td><td>删除日志输出或改为仅打印密钥摘要指纹；将该工具方法移出 fsp-core 主构件</td><td>已证实</td></tr>
+<tr><td>BUG-05</td><td>敏感信息日志</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:137</code></td><td>SFTP 私钥文件路径完整入日志</td><td>只打印掩码（最后 3 位）或不打印</td><td>已证实</td></tr>
+<tr><td>BUG-06</td><td>配置/默认值</td><td><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/controller/UserController.java:367</code></td><td>@CrossOrigin 未限定 origin（4 处）</td><td>显式 allowedOrigins 业务域名白名单，或统一由网关 CORS 策略管理</td><td>已证实</td></tr>
+<tr><td>BUG-07</td><td>输入校验</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:1529</code></td><td>/user/sfzUpload 上传无扩展名/大小/MIME 白名单</td><td>白名单扩展名（jpg/png/jpeg）+ 大小上限 + 魔数校验；FTP 模板名服务端生成（现状已生成 ftpName 则确认不可控）</td><td>已证实</td></tr>
+</tbody></table>
+<h2>四、检测能力覆盖与缺口声明</h2>
+<ul><li>缺陷类 15 类：<strong>已覆盖 14 ｜ 部分覆盖 1 ｜ 缺口 0 ｜ 未执行 0</strong>（定义见 taxonomy，对齐 OWASP Top 10 2025 / ASVS 5.0 / 规范条款）</li></ul>
+<h3>4.1 缺陷类覆盖矩阵</h3>
+<table><thead><tr><th>编号</th><th>缺陷类</th><th>层级</th><th>检测器</th><th>检测器命中</th><th>规则命中</th><th>判定不符合</th><th>状态</th></tr></thead><tbody>
+<tr><td>D01</td><td>鉴权缺失/默认放行</td><td>L1</td><td>auth_coverage</td><td>38</td><td>0</td><td>0</td><td>已覆盖</td></tr>
+<tr><td>D02</td><td>越权/身份参数可篡改（IDOR）</td><td>L2</td><td>identity_flow</td><td>25</td><td>0</td><td>1</td><td>已覆盖</td></tr>
+<tr><td>D03</td><td>任意参数透传/代理越权（含 SSRF）</td><td>L2</td><td>auth_coverage</td><td>38</td><td>0</td><td>1</td><td>已覆盖</td></tr>
+<tr><td>D04</td><td>签名/验签机制失效</td><td>L3</td><td>mechanism_checks</td><td>6</td><td>0</td><td>2</td><td>已覆盖</td></tr>
+<tr><td>D05</td><td>会话/令牌机制</td><td>L3</td><td>mechanism_checks</td><td>6</td><td>134</td><td>1</td><td>已覆盖</td></tr>
+<tr><td>D06</td><td>认证/口令/防爆破</td><td>L3</td><td>mechanism_checks</td><td>6</td><td>54</td><td>0</td><td>已覆盖</td></tr>
+<tr><td>D07</td><td>业务逻辑/状态机/幂等</td><td>L4</td><td>biz_logic_checklist</td><td>16</td><td>0</td><td>0</td><td>已覆盖</td></tr>
+<tr><td>D08</td><td>加密实现（模式/IV/随机数/密钥）</td><td>L0</td><td>mechanism_checks</td><td>6</td><td>1156</td><td>2</td><td>已覆盖</td></tr>
+<tr><td>D09</td><td>注入（SQL/命令/模板/表达式/XXE/日志）</td><td>L0</td><td>sink_scan</td><td>76</td><td>3</td><td>0</td><td>已覆盖</td></tr>
+<tr><td>D10</td><td>文件上传/下载与路径</td><td>L0</td><td>sink_scan</td><td>76</td><td>111</td><td>1</td><td>已覆盖</td></tr>
+<tr><td>D11</td><td>配置与开关/暴露面</td><td>L1</td><td>exposure_scan</td><td>104</td><td>86</td><td>2</td><td>已覆盖</td></tr>
+<tr><td>D12</td><td>敏感信息泄露（日志/响应/异常）</td><td>L0</td><td>response_leak_scan</td><td>2</td><td>117</td><td>1</td><td>已覆盖</td></tr>
+<tr><td>D13</td><td>代码级缺陷（异常/空指针/并发/资源）</td><td>L4</td><td>bug_scan</td><td>317</td><td>0</td><td>0</td><td>已覆盖</td></tr>
+<tr><td>D14</td><td>供应链（传递依赖/恶意包/许可证）</td><td>L0</td><td>deps_resolve、history_secrets</td><td>23</td><td>1</td><td>1</td><td>部分覆盖（仅规则/人工）</td></tr>
+<tr><td>D15</td><td>架构信任边界（内部接口/管理口暴露）</td><td>L1</td><td>auth_coverage、gateway_evidence</td><td>38</td><td>0</td><td>1</td><td>已覆盖</td></tr>
+</tbody></table>
+<h3>4.2 结构化检测器执行情况</h3>
+<table><thead><tr><th>检测器</th><th>说明</th><th>本次状态</th><th>命中</th><th>明细</th></tr></thead><tbody>
+<tr><td>auth_coverage</td><td>鉴权覆盖（L1）：鉴权机制×接口覆盖 → 匿名入口 / 透传接口</td><td>已执行</td><td>38</td><td>接口 129 个；匿名 38 个，透传 6 个，匿名且透传 0 个</td></tr>
+<tr><td>exposure_scan</td><td>暴露面与开关（L1）：测试挡板开关、debug/actuator/swagger、CORS、明文 http、默认口令</td><td>已执行</td><td>104</td><td>测试开关分支 56；明文 http 地址 31；测试开关 5；固定常量比较 4；CORS 通配 4；直通/后门常量 3；管理/调试端点 1</td></tr>
+<tr><td>mechanism_checks</td><td>机制体检（L3）：验签/会话/认证/频控/锁定 的「有没有 / 会不会失效」问答式检查</td><td>已执行</td><td>6</td><td>风险 5 ｜ 未见异常 4 ｜ 未确认 2 ｜ 提示 1</td></tr>
+<tr><td>identity_flow</td><td>身份参数溯源（L2）：请求身份字段（D02）是否被 token/会话重绑或校验，输出越权候选</td><td>已执行</td><td>25</td><td>方法 159 个；未绑定候选 25，有上下文但字段仍被用 20，已比对 23</td></tr>
+<tr><td>sink_scan</td><td>sink 扩展（L2）：SQL/命令/模板表达式/反序列化/XXE/文件路径/SSRF/日志拼接 的 source→sink 候选</td><td>已执行</td><td>76</td><td>候选 76 条（参数直达 74）；日志拼接 9；SSRF·外部请求 60；文件与路径 7</td></tr>
+<tr><td>deps_resolve</td><td>传递依赖（P2）：读取/运行 mvn dependency:tree，无法执行时显式 not_executed</td><td>无产物</td><td>0</td><td>未执行：本机未找到 mvn，且未提供 --tree-file（可用 mvn dependency:tree -DoutputType=text &gt; tree.txt 后传入）；stack 中未解析版本 41 个</td></tr>
+<tr><td>history_secrets</td><td>历史提交密钥（P2）：git log -p 扫描已删除但仍在历史中的凭据（脱敏）</td><td>已执行</td><td>23</td><td>扫描提交 300，命中 23</td></tr>
+<tr><td>gateway_evidence</td><td>网关/WAF 证据（P2）：nginx/gateway/APISIX/WAF 配置线索，无证据时声明匿名入口可达性不可判</td><td>已执行</td><td>0</td><td>未发现网关/WAF 配置证据：匿名入口对外可达性不可判</td></tr>
+<tr><td>bug_scan</td><td>D13 代码级缺陷（L4）：异常吞噬/链式空指针/资源未关闭/static SimpleDateFormat/事务自调用 的候选清单</td><td>已执行</td><td>317</td><td>扫描文件 375，检出缺陷 317；按类型：资源未关闭 4；链式 getX().equals 304；异常吞噬返回原值 9</td></tr>
+<tr><td>biz_logic_checklist</td><td>D07 业务逻辑（L4）：资金/交易/状态变更/退款/批量/回调/日切/超时 的人工必检清单</td><td>已执行</td><td>16</td><td>扫描方法 4770，命中业务域 6，检查项 16（高风险 10）</td></tr>
+<tr><td>response_leak_scan</td><td>D12 敏感信息泄露（L0）：响应对象敏感字段/异常堆栈返回/全局异常处理器/日志打印敏感信息/错误响应系统细节</td><td>已执行</td><td>2</td><td>扫描文件 375，检出泄露风险 2；按类型：日志打印敏感变量（占位符/拼接） 2</td></tr>
+</tbody></table>
+<h3>4.3 覆盖缺口声明</h3>
+<p>以下缺陷类<strong>不能仅凭「规则未命中」认定不存在</strong>，须结合人工审查或红队推演：</p>
+<table><thead><tr><th>编号</th><th>缺陷类</th><th>状态</th><th>说明</th><th>补位要求</th></tr></thead><tbody>
+<tr><td>D14</td><td>供应链（传递依赖/恶意包/许可证）</td><td>部分覆盖（仅规则/人工）</td><td>检测器部分未执行（deps_resolve（未执行：本机未找到 mvn，且未提供 --tree-file（可用 mvn dependency:tree -DoutputType=text &gt; tree.txt 后传入）；stack 中未解析版本 41 个））：扫描提交 300，命中 23；仍以规则/人工初筛为准（命中 1，不符合 1）</td><td>补齐未执行检测器的前置条件（依赖树/仓库历史）后重跑；未执行部分不得视为已覆盖</td></tr>
+</tbody></table>
+<h2>五、人工复核支撑清单</h2>
+<p>以下三张清单是人工判定 2.5.1 / 2.7.1 / 2.6.2 的取材依据；清单本身不构成判定。</p>
+<h3>5.1 匿名接口处置表</h3>
+<p>匿名接口 <strong>38</strong> 个（透传型 0）：已关闭 37 ｜ 未关闭 1（未处置 0）。完整逐条表见 <code>endpoint_disposition.md</code>。</p>
+<table><thead><tr><th>方法</th><th>路径</th><th>处置</th><th>透传</th><th>位置</th></tr></thead><tbody>
+<tr><td>ANY</td><td><code>/zytoetrade/zhywtqyjgbc</code></td><td>待确认</td><td>—</td><td><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/controller/ZyToWechatContorller.java:24</code></td></tr>
+</tbody></table>
+<h3>5.2 外部连接清单（信任边界）</h3>
+<p>连接目标 <strong>21</strong> 个：FTP/SFTP 1、HTTP/HTTPS 13、Redis 4、数据库 3；主机类别：公网地址 19、回环/内网地址 2；明文 http 目标 10；连接串内嵌凭据 0。</p>
+<table><thead><tr><th>类型</th><th>主机</th><th>端口</th><th>主机类别</th><th>TLS</th><th>出现位置</th></tr></thead><tbody>
+<tr><td>FTP/SFTP</td><td>18.8.3.14</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-gray.properties:92</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>10.x.x.x</td><td>8080</td><td>回环/内网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/test/resources/api-regression.properties:7</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>113.105.114.150</td><td>8081</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-local.properties:17</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>127.0.0.1</td><td>9080</td><td>回环/内网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-local.properties:43</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>18.1.33.215</td><td>35001</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-sit.properties:26</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>18.1.43.178</td><td>35001</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-uat.properties:25</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>18.8.6.62</td><td>35001</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-gray.properties:25</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>18.8.6.63</td><td>35001</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-prod.properties:25</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>app.bocim.com</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/fund/impl/FundServiceImpl.java:2068</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>e-trade.bocim.com</td><td>—</td><td>公网地址</td><td>是</td><td><code>etrade/etrade-web/src/main/resources/application-gray.properties:56</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>github.com</td><td>—</td><td>公网地址</td><td>是</td><td><code>fsp-core/src/main/java/com/ect/fsp/core/utils/DateUtils.java:2</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>jakarta.ee</td><td>—</td><td>公网地址</td><td>是</td><td><code>etrade/etrade-web/web/WEB-INF/web.xml:2</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>rensanning.iteye.com</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>fsp-core/src/main/java/com/ect/fsp/core/config/RestClientConfig.java:31</code></td></tr>
+<tr><td>HTTP/HTTPS</td><td>zywechat.tongtongcf.com</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/Interceptor/UserInterceptor.java:45</code></td></tr>
+<tr><td>Redis</td><td>18.1.33.197</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-uat.properties:77</code></td></tr>
+<tr><td>Redis</td><td>18.8.9.106</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-gray.properties:74</code></td></tr>
+<tr><td>Redis</td><td>18.8.9.107</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-prod.properties:75</code></td></tr>
+<tr><td>Redis</td><td>192.170.0.31</td><td>—</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-local.properties:56</code></td></tr>
+<tr><td>数据库</td><td>18.1.117.27</td><td>8000</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-gray.properties:14</code></td></tr>
+<tr><td>数据库</td><td>18.1.34.200</td><td>8000</td><td>公网地址</td><td><strong>否</strong></td><td><code>etrade/etrade-web/src/main/resources/application-uat.properties:14</code></td></tr>
+<tr><td>数据库</td><td>192.170.0.31</td><td>3306</td><td>公网地址</td><td>是</td><td><code>etrade/etrade-web/src/main/resources/application-local.properties:8</code></td></tr>
+</tbody></table>
+<h3>5.3 密钥与凭据清单（不含值）</h3>
+<p>共 67 项：代码内字面量 <strong>6</strong> ｜ 弱值 16 ｜ 私钥块 0。逐项表见 <code>secrets.md</code>（只含键名/位置/形态/长度）。</p>
+<table><thead><tr><th>种类</th><th>位置</th><th>名称</th><th>形态</th><th>长度</th><th>弱值</th></tr></thead><tbody>
+<tr><td>代码常量</td><td><code>etrade/etrade-web/src/test/java/com/ect/fsp/etrade/test/crypto/H5AesSha256Test.java:21</code></td><td><code>KEY</code></td><td>literal</td><td>18</td><td>—</td></tr>
+<tr><td>代码常量</td><td><code>etrade/etrade-web/src/test/java/com/ect/fsp/etrade/test/config/DruidConfigPasswordTest.java:34</code></td><td><code>password</code></td><td>literal</td><td>15</td><td>—</td></tr>
+<tr><td>代码常量</td><td><code>etrade/etrade-web/src/test/java/com/ect/fsp/etrade/test/zyzt/ZyztClientTest.java:39</code></td><td><code>ZYZT_KEY</code></td><td>literal</td><td>18</td><td>—</td></tr>
+<tr><td>Map 字面量</td><td><code>etrade/etrade-web/src/test/java/com/ect/fsp/etrade/test/mask/DataMaskUtilsTest.java:34</code></td><td><code>password</code></td><td>literal</td><td>8</td><td>是</td></tr>
+<tr><td>代码常量</td><td><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/common/ConstantsBBC.java:13</code></td><td><code>ACCESS_LOG_KEY</code></td><td>literal</td><td>14</td><td>—</td></tr>
+<tr><td>代码常量</td><td><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/common/ConstantsBBC.java:20</code></td><td><code>CHANNEL_KEY</code></td><td>literal</td><td>9</td><td>—</td></tr>
+</tbody></table>
+<h2>六、整改建议与优先序</h2>
+<h3>P0 上线前必须修复（红线不符合 + 高危已证实攻击链）</h3>
+<ul><li><strong>2.6.1 敏感数据加密、禁弱算法</strong>（high）：不可豁免（规范 6.2）</li><li><strong>2.6.2 禁止硬编码密钥/口令/私钥</strong>（high）：不可豁免（规范 6.2）</li><li><strong>2.6.5 TLS 1.2+ 与证书校验</strong>（high）：不可豁免（规范 6.2）</li><li><strong>2.7.1 敏感数据范围与信任边界</strong>（high）：不可豁免（规范 6.2）</li><li><strong>2.7.3 日志不记录明文口令/完整卡号/身份证号</strong>（high）：不可豁免（规范 6.2）</li><li><strong>2.8.4 无调试代码/后门/逻辑炸弹/外链</strong>（high）：不可豁免（规范 6.2）</li></ul>
+<h3>P1 限期整改（其他不符合项）</h3>
+<ul><li><strong>2.2.1 关键业务参数服务端完整性校验</strong>（high）：见 2.4 判定理由与整改要求</li><li><strong>2.3.1 安全响应头与 CORS 策略</strong>（medium）：见 2.4 判定理由与整改要求</li><li><strong>2.3.3 文件上传白名单/路径穿越防护</strong>（high）：见 2.4 判定理由与整改要求</li><li><strong>2.8.3 并发同步、异常不暴露堆栈</strong>（medium）：见 2.4 判定理由与整改要求</li><li><strong>2.10.1 SBOM、漏洞组件不引入、及时升级</strong>（high）：见 2.4 判定理由与整改要求</li><li><strong>2.10.3 自动化漏洞比对与静态分析、外包源码后门审查</strong>（medium）：见 2.4 判定理由与整改要求</li></ul>
+<h3>P2 待验证项与代码级 Bug</h3>
+<ul><li>攻击链 ATK-03 test 直通后门：requestNo=88888888 + h5Test=1 时免短信核验改密（3 处残留）（待验证）：h5Test=1（当前五环境 sit/uat/gray/prod/local 均为 0，开关级缓解有效）</li><li>攻击链 ATK-02 招行回调 /zytoetrade/zhywtqyjgbc：匿名 + 原始参数直传 + 信任中台验签（待验证）：服务端口对该来源可达（gateway.json 证据 0 条，不可判）；中台/招行验签策略细节不可见（源码外信任依赖）</li><li>攻击链 ATK-04 验证码核验侧无本地尝试上限（发送侧频控已限制撞码空间）（待验证）：攻击者已获取某手机号的一段验证码发送窗口（yzmfs 频控：24h≤10 条/号、IP 24h≤50）</li><li>代码级 Bug BUG-01（加密/凭据，fsp-core/src/main/java/com/ect/fsp/core/utils/secret/AESUtil.java:38）：改 AES/GCM（随机 96bit IV）或 AES/CBC+随机 IV+HMAC；密钥移出源码走 KMS/配置注入并立即轮换</li><li>代码级 Bug BUG-02（加密/凭据，etrade/etrade-web/src/main/resources/application-sit.properties:92）：全部改 Jasypt ENC()/KMS 注入；轮换 DB 口令、h5 AES 密钥与 SM2 密钥对（历史泄露者必换）；git 历史凭据 purge 或接受风险留痕</li><li>代码级 Bug BUG-03（第三方组件，pom.xml:48）：升级 log4j 至 2.26.1（api+core 同步）、jasypt-spring-boot 至修复版本；升级后回归日志/异步 Appender 行为</li><li>代码级 Bug BUG-04（敏感信息日志，fsp-core/src/main/java/com/ect/fsp/core/utils/PwdEncryptUtils.java:144）：删除日志输出或改为仅打印密钥摘要指纹；将该工具方法移出 fsp-core 主构件</li><li>代码级 Bug BUG-05（敏感信息日志，etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:137）：只打印掩码（最后 3 位）或不打印</li><li>代码级 Bug BUG-06（配置/默认值，etrade/etrade-web/src/main/java/com/ect/fsp/etrade/controller/UserController.java:367）：显式 allowedOrigins 业务域名白名单，或统一由网关 CORS 策略管理</li><li>代码级 Bug BUG-07（输入校验，etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:1529）：白名单扩展名（jpg/png/jpeg）+ 大小上限 + 魔数校验；FTP 模板名服务端生成（现状已生成 ftpName 则确认不可控）</li></ul>
+<h3>P3 待人工确认项</h3>
+<ul><li>仍有 3 条规则待人工确认/未执行，须补采证据后重跑 judge；在此之前不得对外宣称通过。</li></ul>
+<h2>七、边界、限制与签署</h2>
+<ol><li><strong>工具初筛不构成结论</strong>：AUTO 命中仅为初筛，须人工复核（规范 3.2）。</li><li><strong>攻击者视角不改变判定</strong>：结论以判定矩阵为准；已证实攻击链须回写 overrides 重新 judge。</li><li><strong>评分非规范</strong>：合规度/风险指数是实现层趋势度量，不决定结论与门禁，不得对外称合规评分/认证。</li><li><strong>只读</strong>：全流程不改被审项目、不生成可执行载荷、不对目标系统发起请求。</li><li><strong>证据脱敏</strong>：凭据/证件/卡号在报告中以 [REDACTED] 等占位符呈现。</li><li><strong>人工判定准入</strong>：「符合」必须附 evidence 证据位置，「不适用」必须写实质理由，豁免必须附 waiver_ref；未通过准入校验的判定按「待人工确认」处理（judge.py 默认严格模式）。</li><li><strong>脱敏副本</strong>：被审目录若为脱敏副本（sanitization.status=sanitized_suspected），硬编码密钥、口令强度、传输加密等配置类结论对真实仓库不成立，须复核。</li></ol>
+<p><strong>审计范围说明</strong>：fsp-parent domestication_v1.0.2 分支全部源码与配置（fsp-core / fsp-support / etrade 三模块）</p>
+<p><strong>证据清单（规范 5.3）</strong>：本报告随附 技术栈清单 stack.json、依赖漏洞 vulns.json、初筛 findings.json、判定 judgment.json、审计报告 report.md、攻击面 surface.json、鉴权覆盖 auth_coverage.json、暴露面扫描 exposure.json、机制体检 mechanism.json、身份参数溯源 identity.json、sink 候选 sinks.json、红队推演 redteam.md、依赖树 deps_tree.json、历史密钥 history_secrets.json、网关证据 gateway.json、覆盖账本 coverage.json、匿名接口处置 endpoint_disposition.md、外部连接 outbound.md、密钥清单 secrets.md、脱敏副本识别 sanitization.md。其余证据（代码版本与提交记录、人工工作底稿、外包交付与恶检记录、安全测试/验收报告、残余风险签字页）由审计组按实际情况补齐。</p>
+<ul><li>审计人员：AI辅助审计（code-audit 工具链，人工判定复核）</li><li>报告签发：审计负责人签字待补 ｜ 日期：2026-12-23T16:33:59+08:00</li></ul>
+<h2>附录：产物清单</h2>
+<table><thead><tr><th>文件</th><th>说明</th></tr></thead><tbody>
+<tr><td>stack.json / stack.md</td><td>项目背景初调：技术栈与组件清单</td></tr>
+<tr><td>vulns.json / vulns.md</td><td>OSV 依赖漏洞查询结果</td></tr>
+<tr><td>findings.json / findings.md</td><td>规则初筛命中（工具层）</td></tr>
+<tr><td>judgment.json / judgment.md</td><td>三态判定矩阵与结论</td></tr>
+<tr><td>report.md / report.html</td><td>规范 5.4 十一要素的审计报告正本</td></tr>
+<tr><td>surface.json / surface.md</td><td>攻击面初勘清单</td></tr>
+<tr><td>auth_coverage.json / auth_coverage.md</td><td>鉴权覆盖分析（匿名入口 / 透传接口，规则盲区补位）</td></tr>
+<tr><td>exposure.json / exposure.md</td><td>暴露面与开关扫描（测试开关 / 调试端点 / CORS / 弱口令）</td></tr>
+<tr><td>mechanism.json / mechanism.md</td><td>机制体检（验签 / 认证 / 会话 / 加密 机制 risk/ok/unknown）</td></tr>
+<tr><td>identity.json / identity.md</td><td>身份参数溯源（越权候选，未绑定/有上下文/已比对）</td></tr>
+<tr><td>sinks.json / sinks.md</td><td>sink 扩展（source→sink 候选）</td></tr>
+<tr><td>deps_tree.json / deps_tree.md</td><td>传递依赖解析（mvn dependency:tree；缺失记 not_executed）</td></tr>
+<tr><td>history_secrets.json / history_secrets.md</td><td>历史提交密钥扫描（git 历史，已脱敏）</td></tr>
+<tr><td>gateway.json / gateway.md</td><td>网关/WAF 配置证据</td></tr>
+<tr><td>attack_paths.json</td><td>攻击链与代码级 Bug（人工撰写，红队输入）</td></tr>
+<tr><td>redteam.md / redteam.html / redteam.json</td><td>攻击者视角推演报告（含完整证据路径）</td></tr>
+<tr><td>coverage.json / coverage.md</td><td>检测能力覆盖账本（缺陷类命中与缺口声明）</td></tr>
+<tr><td>sanitization.json / sanitization.md</td><td>脱敏副本识别（敏感配置项形态；不含值）</td></tr>
+<tr><td>outbound.json / outbound.md</td><td>外部连接清单 / 信任边界盘点</td></tr>
+<tr><td>secrets.json / secrets.md</td><td>密钥与凭据清单（不含值）</td></tr>
+<tr><td>endpoint_disposition.json / endpoint_disposition.md</td><td>匿名接口处置对账表</td></tr>
+<tr><td>pipeline.json</td><td>全流程各步骤执行状态</td></tr>
+<tr><td>final_report.md / final_report.html</td><td>本最终合并报告</td></tr>
+<tr><td>summary_report.md / summary_report.html / summary_report.json</td><td><strong>简易版问题汇总</strong>（风险级别高→低 × 问题类型）</td></tr>
+</tbody></table></div></body></html>

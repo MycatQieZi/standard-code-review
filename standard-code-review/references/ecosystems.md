@@ -75,7 +75,7 @@
 
 1. 从扫描 JSON 读取 `findings[]`，只取 `pinned=true` 且有 `purl` 的项（未固定的进 `skipped[]`，不查）。
 2. 以 `purl` 为查询键，`POST https://api.osv.dev/v1/querybatch`，body `{"queries":[{"package":{"purl":..}}]}`，返回每个组件的漏洞 id 列表（**注意：querybatch 默认只返回 id + modified，字段极少**）。
-3. 对每个唯一漏洞 id，`GET https://api.osv.dev/v1/vulns/{id}` 取完整记录（summary、severity、aliases、affected ranges、references）——脚本用 6 线程池并发，避免逐个串行约 2 秒/条的延迟。
+3. 对每个唯一漏洞 id，`GET https://api.osv.dev/v1/vulns/{id}` 取完整记录（summary、severity、aliases、affected ranges、references）——脚本默认用 12 线程池并发，避免逐个串行请求的延迟；公共实例仍需控制调用频率。
 4. 严重度取 `database_specific.severity`（CRITICAL/HIGH/MODERATE/LOW），缺失时从 CVSS v3/v4 向量推断；CVE 从 `aliases` 中提取 `CVE-\d{4}-\d+`；修复版本从 `affected[].ranges[].events[].fixed` 提取。
 5. 输出按最高严重度排序的组件清单与漏洞明细。
 6. 容器/中间件镜像（docker/k8s，无 PURL）：脚本列入 `skipped[]`，需用 Trivy / Grype 按 `name:version` 扫镜像或查 NVD CPE。
@@ -83,9 +83,11 @@
 
 ### OSV API 要点
 
-- 公开、免密钥、有速率限制（公共实例请控制并发，脚本用 6 workers + 重试）。
+- 公开、免密钥、有速率限制（公共实例请控制并发，脚本默认 12 workers + 重试）。
 - `querybatch` 是拿 id 的高效方式；完整详情必须再按 id 取，`v1/vulns:batchGet` 端点不存在。
 - 若不依赖 PURL，也可用 `POST /v1/query` 单查 `{"package":{"name":..,"ecosystem":..},"version":..}`；脚本优先用 PURL 以覆盖 Maven namespace、npm scope 等复杂命名。
+- 默认 `batch-size=500`、`timeout=30` 秒；详情缓存位于 `~/.cache/code-audit/osv`，TTL 为 7 天，当前没有禁用缓存的 CLI。
+- 自动化测试应使用临时 HOME，避免读写开发者真实缓存；离线或缓存过期时按失败/未执行口径处理，不得声称已查无漏洞。
 
 ## 4. 已知限制
 

@@ -1,0 +1,80 @@
+<section class="content-section" id="chains" data-title="攻击链演变：6 → 4">
+<div class="section-heading"><div class="section-number">05</div><div><span class="section-kicker">ATTACK CHAINS · 6 → 4</span><h2>攻击链演变：旧匿名透传消除，H5 验签成为最优先</h2><p>新报告采信 4 条（已证实 1 / 待验证 3），比上次少 2 条。上次最优先是匿名 <code>/restful/midware/**</code> 任意中台功能号 + 原始请求体透传；本次最优先是 H5 验签密钥仍取调用方自填头。</p></div></div>
+
+<div class="callout neutral"><strong>先看最优先项的变化。</strong> 上次：ATK-01 匿名接口 <code>/restful/midware/**</code>：任意中台功能号 + 原始请求体透传（高 / 低 / 已证实）。本次：ATK-01 H5 验签密钥仍取调用方自填头：签名层可被合法构造（中 / 低 / 已证实）。旧匿名透传与 <code>/sync</code> 匿名触发已被新报告确认消除（§2.7.1）；H5 验签、test 直通后门与短信核验链路仍然存在，另新列出招行回调匿名直传。</div>
+
+<h3 class="subheading">上次 6 条 → 本次 4 条：对应关系</h3>
+<div class="table-wrap">
+<table class="data-table map-table" aria-label="旧攻击链与本次攻击链对应关系">
+<thead><tr><th scope="col">上次（旧报告）</th><th scope="col">上次评级</th><th scope="col">本次对应</th><th scope="col">本次评级</th><th scope="col">变化依据（按新报告）</th></tr></thead>
+<tbody>
+<tr><td>ATK-01 匿名接口 <code>/restful/midware/**</code>：任意中台功能号 + 原始请求体透传</td><td>高 / 低 / 已证实</td><td><strong>已消除</strong></td><td>—</td><td>§2.7.1 写明匿名透传已消除；鉴权覆盖“匿名且透传”1→0；本次攻击链清单不再包含。</td></tr>
+<tr><td>ATK-02 H5 验签机制可自签伪造：密钥=tradeMode 头，算法可降级，签名串由调用方全控</td><td>高 / 低 / 已证实</td><td><strong>新 ATK-01（残留）</strong></td><td>中 / 低 / 已证实</td><td>密钥仍取自 <code>tradeMode</code> 头；v1 HmacSHA1 已硬拒绝、token 第二道门禁保留；影响 高→中。</td></tr>
+<tr><td>ATK-03 防重放标记可由攻击者自生成请求号绕过</td><td>高 / 低 / 已证实</td><td><strong>新 ATK-01 的重放表述</strong></td><td>中 / 低 / 已证实</td><td>旧链不再单列；新 ATK-01 仍写明签名串无服务端时间戳/nonce，合法签名可跨请求重放。</td></tr>
+<tr><td>ATK-05 test 直通后门：requestNo=88888888 + h5Test=1 时绕过短信核验改密</td><td>高 / 中 / 待验证</td><td><strong>新 ATK-03（残留）</strong></td><td>高 / 中 / 待验证</td><td>3 处仍在（<code>PasswordServiceImpl.java:68</code>、<code>UserServiceImpl.java:1175</code>、<code>:2194</code>）；h5Test 分支 55→约 56；五环境 h5Test=0。</td></tr>
+<tr><td>ATK-04 短信验证码链路可被批量轰炸/撞码（频控缺位）</td><td>中 / 低 / 待验证</td><td><strong>新 ATK-04（收窄）</strong></td><td>低 / 中 / 待验证</td><td>发送侧频控已落地（<code>yzmfs</code>：手机号 60s≤1、24h≤10，IP 24h≤50）；残留为核验侧无本地尝试上限。</td></tr>
+<tr><td>ATK-06 匿名内部同步触发口 <code>/sync/*</code>（同步 DoS/脏数据）</td><td>中 / 低 / 待验证</td><td><strong>已消除</strong></td><td>—</td><td>§2.7.1 写明 <code>/sync/*</code> 匿名触发已消除；本次攻击链清单不再包含。</td></tr>
+<tr><td>—（旧清单无）</td><td>—</td><td><strong>新 ATK-02（新列出）</strong></td><td>中 / 中 / 待验证</td><td>招行回调 <code>/zytoetrade/zhywtqyjgbc</code>：匿名 + 原始参数直传中台 + 信任中台验签。</td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">新报告没有给出“旧链→新链”的官方映射表；上表是按条款、代码位置、评级与报告 §2.7.1 的整改表述整理。旧 ATK-02 与 ATK-03 在新 ATK-01 中都有残留表述，因此把旧 ATK-03 单独映射为“重放表述”而不是“完全消除”。</p>
+
+<h3 class="subheading">本次 4 条采信攻击链</h3>
+<div class="chain-list">
+<article class="chain-card p1">
+<div class="chain-head"><span class="tag tag-red">P1 · 最优先</span><h3>ATK-01 H5 验签密钥仍取调用方自填头：签名层可被合法构造</h3></div>
+<div class="chain-meta"><span class="tag">影响 中</span><span class="tag">难度 低</span><span class="tag tag-red">已证实</span><span class="tag">对应 2.2.1、2.6.2（均不符合）</span></div>
+<p><strong>目标与前置：</strong>绕过 <code>H5SignatureFilter</code> 对非白名单接口的签名校验，为任意请求自产合法签名（叠加已持有/窃取的 token 形成完整调用通道）；前置为可访问服务端口，或已持有任一有效 token。</p>
+<p><strong>路径与证据：</strong>验签密钥直接取自请求头 <code>tradeMode</code>：<code>getH5Secret(tradeMode){ return tradeMode; }</code>（<code>SignatureUtil.java:114-116</code>）；待签名串 GET 仅 6 个调用方自填头、POST 仅 method+body（<code>:37-51</code>）；签名串无服务端时间戳/nonce，ts 由调用方自填（<code>H5SignatureFilter.java:120</code>）；验签异常分支仅记日志、以空串继续比较（fail-open，<code>:128</code>）。缓解已存在：v1（HmacSHA1）硬拒绝（<code>:120</code>、<code>:156</code>）、token 为第二道门禁、登录/短信链有频控锁定。</p>
+<p class="chain-note blue"><strong>回写关系：</strong>对 2.2.1、2.6.2 均为“不符合”，判定已覆盖；攻击链作为利用路径补充进整改说明。</p>
+<p class="chain-fix"><strong>修复：</strong>密钥改为服务端按渠道分配的高熵密钥（配置/KMS），禁止取自请求参数；签名串纳入服务端可信时间戳与一次性 nonce；固定 HmacSHA256；异常分支直接 401 终止。</p>
+</article>
+
+<article class="chain-card p2">
+<div class="chain-head"><span class="tag tag-amber">P2</span><h3>ATK-03 test 直通后门：requestNo=88888888 + h5Test=1 时免短信核验改密（3 处残留）</h3></div>
+<div class="chain-meta"><span class="tag">影响 高</span><span class="tag">难度 中</span><span class="tag tag-amber">待验证</span><span class="tag">对应 2.8.4 不符合、2.4.1 符合</span></div>
+<p><strong>目标与前置：</strong>在 <code>h5Test</code> 被置 1（环境串配/误发布）后，免短信验证码进入改密流程；当前五环境 sit/uat/gray/prod/local 的 h5Test 均为 0，属开关级缓解。</p>
+<p><strong>路径与证据：</strong>重置登录密码：<code>requestNo==88888888</code> 且 <code>h5Test==1</code> 时跳过短信核验（<code>PasswordServiceImpl.java:68</code>）；修改交易密码同型后门（<code>UserServiceImpl.java:1175</code>）；手机号换密同型（<code>:2194</code>）。h5Test 测试数据分支约 56 处（<code>exposure.json</code>），代码随生产包发布。</p>
+<p class="chain-note"><strong>回写关系：</strong>对 2.8.4（不符合）已覆盖；对 2.4.1（符合）<strong>需回写 overrides.json 后重新 judge</strong>。2.4.1 同时是上节“转为符合”的条款之一。</p>
+<p class="chain-fix"><strong>修复：</strong>删除 88888888 直通分支与 h5Test 测试数据分支，挡板移到独立测试模块/Profile 且不进生产 artifact；对生产构件做关键词卡点扫描（88888888/h5Test/挡板）。</p>
+</article>
+
+<article class="chain-card p2">
+<div class="chain-head"><span class="tag tag-amber">P3</span><h3>ATK-02 招行回调 /zytoetrade/zhywtqyjgbc：匿名 + 原始参数直传 + 信任中台验签</h3></div>
+<div class="chain-meta"><span class="tag">影响 中</span><span class="tag">难度 中</span><span class="tag tag-amber">待验证</span><span class="tag">对应 2.5.1 符合、2.7.1 不符合、2.3.1 不符合</span></div>
+<p><strong>目标与前置：</strong>伪造或重放回调报文（账户业务登记结果回写），篡改客户业务登记状态；前置是服务端口对该来源可达（<code>gateway.json</code> 证据 0 条，不可判），以及中台/招行验签策略细节不可见。</p>
+<p><strong>路径与证据：</strong><code>@RequestBody String param</code> 原样接收、未解析校验直接调 <code>userService.zhywtqyjgbc</code> 转中台；<code>@CrossOrigin</code> 未限定 origin（<code>ZyToWechatContorller.java:24</code>）；该接口被排除在来源 IP 白名单外（注释：招行回调豁免，验签在中台侧；<code>WebConfig.java:74</code>）；鉴权覆盖分析标记匿名 + 原始参数（透传/代理型）。（<code>.audit/auth_coverage.json</code>）</p>
+<p class="chain-note"><strong>回写关系：</strong>对 2.7.1、2.3.1（均不符合）已覆盖；对 2.5.1（符合）<strong>需回写 overrides.json 后重新 judge</strong>。这是新报告回写表中三条待回写关系之一。</p>
+<p class="chain-fix"><strong>修复：</strong>回调接口增加服务端验签（证书/共享密钥）或 IP+签名双重校验；报文解析后按 schema 校验；<code>@CrossOrigin</code> 限定 origin 白名单。同时向中台/运维侧索取回调验签策略与网关路由证据。</p>
+</article>
+
+<article class="chain-card p2">
+<div class="chain-head"><span class="tag tag-amber">P4</span><h3>ATK-04 验证码核验侧无本地尝试上限（发送侧频控已限制撞码空间）</h3></div>
+<div class="chain-meta"><span class="tag">影响 低</span><span class="tag">难度 中</span><span class="tag tag-amber">待验证</span><span class="tag">对应 2.4.1 符合</span></div>
+<p><strong>目标与前置：</strong>对已发送的验证码进行离线/在线穷举，绕过短信核验完成改密/换绑；前置是攻击者已获取某手机号的一段验证码发送窗口（<code>yzmfs</code> 频控：24h≤10 条/号、IP 24h≤50）。</p>
+<p><strong>路径与证据：</strong><code>yzmxy</code> 核验方法体内无本地失败次数限制/锁定，仅把校验交给中台并核对场景白名单（<code>UserServiceImpl.java:454</code>）；发送侧频控已落地（手机号 60s≤1、24h≤10，IP 24h≤50，<code>:439</code>），撞码尝试次数被间接限制；实际风险还取决于中台侧是否另有尝试限制（不可见）。</p>
+<p class="chain-note"><strong>回写关系：</strong>对 2.4.1（符合）<strong>需回写 overrides.json 后重新 judge</strong>。2.4.1 因此有两条待回写攻击链（ATK-03、ATK-04）。</p>
+<p class="chain-fix"><strong>修复：</strong><code>yzmxy</code> 增加按 <code>requestNo</code> 本地失败计数（3 次即作废该验证码），并确认中台侧是否有同等限制（留证据）。</p>
+</article>
+</div>
+
+<h3 class="subheading" id="writeback">回写关系：3 条“符合”仍在等重新 judge</h3>
+<p class="lead-note">红队不产生新的合规判定；结论仍以判定矩阵为准。已证实的攻击链及需修正的“符合/不适用”条目应回写 <code>overrides.json</code> 并重新 judge。新报告的边界声明如此，本页也照此呈现：<strong>下表“需回写”的条款，在本页仍按当前正式判定矩阵显示为“符合”</strong>。</p>
+<div class="table-wrap">
+<table class="data-table" aria-label="本次红队与合规判定的回写关系">
+<thead><tr><th scope="col">攻击链</th><th scope="col">条款</th><th scope="col">当前判定</th><th scope="col">处理</th></tr></thead>
+<tbody>
+<tr><td>ATK-01</td><td><code>2.2.1</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr><td>ATK-01</td><td><code>2.6.2</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr><td>ATK-03</td><td><code>2.8.4</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr class="row-warn"><td>ATK-03</td><td><code>2.4.1</code></td><td><strong>符合</strong></td><td><strong>需按本攻击链证据回写 overrides.json 后重新 judge</strong></td></tr>
+<tr class="row-warn"><td>ATK-02</td><td><code>2.5.1</code></td><td><strong>符合</strong></td><td><strong>需按本攻击链证据回写 overrides.json 后重新 judge</strong></td></tr>
+<tr><td>ATK-02</td><td><code>2.7.1</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr><td>ATK-02</td><td><code>2.3.1</code></td><td>不符合</td><td>判定已覆盖；攻击链作为利用路径补充进整改说明</td></tr>
+<tr class="row-warn"><td>ATK-04</td><td><code>2.4.1</code></td><td><strong>符合</strong></td><td><strong>需按本攻击链证据回写 overrides.json 后重新 judge</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p class="table-note">因此 <code>2.4.1</code>、<code>2.5.1</code> 的“转为符合”带有条件：当前正式判定记“符合”，但红队回写证据要求重新 judge。若回写后改判，应以第三次 judge 的结果为准；本页不擅自变更。上次红队回写表另有 <code>2.1.1</code>（符合）与 <code>2.4.2</code>（不适用）两项；本次报告中这两条仍分别为符合/不适用，新报告未说明上次回写是否完成，本页不推断。</p>
+</section>

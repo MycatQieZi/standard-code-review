@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>代码安全审计问题汇总（简易版） - fsp-parent (domestication_v1.0.2)</title><style>
+:root{--ink:#1b1f24;--muted:#5b6570;--line:#d0d7de;--bg:#fff;--soft:#f6f8fa;--accent:#0b4f8a;}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);font:15px/1.75 "Noto Serif SC","Songti SC",Georgia,"PingFang SC",sans-serif}
+.page{max-width:1020px;margin:32px auto;background:var(--bg);padding:56px 64px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h1{font-size:26px;letter-spacing:1px;text-align:center;margin:0 0 8px}
+h2{font-size:19px;border-left:4px solid var(--accent);padding-left:10px;margin:36px 0 12px}
+h3{font-size:16px;margin:22px 0 8px}
+h4{font-size:1.02em;margin:14px 0 6px;color:#1f2937}
+.meta{color:var(--muted);font-size:13px;text-align:center;margin-bottom:28px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0 18px}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--soft);font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:#fbfcfd}
+blockquote{margin:10px 0;padding:8px 14px;background:var(--soft);border-left:3px solid var(--accent);color:var(--ink)}
+ul,ol{padding-left:22px;margin:8px 0}
+li{margin:4px 0}
+code{background:var(--soft);padding:1px 5px;border-radius:3px;font:13px/1.5 Menlo,Consolas,monospace}
+hr{border:none;border-top:1px solid var(--line);margin:28px 0}
+strong{font-weight:700}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;padding:24px 32px;max-width:none}}
+</style></head><body><div class="page"><h1>代码安全审计问题汇总（简易版）</h1>
+<ul><li>项目：fsp-parent (domestication_v1.0.2) ｜ 生成时间：2026-12-23T16:33:59+08:00</li><li>规范符合性结论：<strong>不通过</strong></li><li>收录问题 <strong>33</strong> 项：高 10、中 12、低 4、待确认 7；其中红线 <strong>6</strong> 项</li><li>数据来源：判定矩阵 41 条；攻击链 4 条 / Bug 7 个；组件漏洞 6 条；许可证检查 0 项发现；匿名接口 38 个（未关闭 1）</li></ul>
+<blockquote>本汇总只列<strong>需要修复和处理的问题</strong>，按风险级别从高到低、级别内按问题类型分组；符合项与检测器原始候选不在此列（见正式报告 final_report.md 与各产物）。「待确认」表示证据不足或尚未处置，须先补证据再定级，不得视为无风险。</blockquote>
+<h2>一、问题分布（问题类型 × 风险级别）</h2>
+<table><thead><tr><th>问题类型</th><th>高</th><th>中</th><th>低</th><th>待确认</th><th>合计</th></tr></thead><tbody>
+<tr><td>第三方组件与供应链</td><td>1</td><td>7</td><td>1</td><td>—</td><td><strong>9</strong></td></tr>
+<tr><td>密码学应用</td><td>4</td><td>1</td><td>—</td><td>—</td><td><strong>5</strong></td></tr>
+<tr><td>数据保护与个人信息</td><td>2</td><td>—</td><td>2</td><td>1</td><td><strong>5</strong></td></tr>
+<tr><td>Web 前端与 API 安全</td><td>1</td><td>2</td><td>1</td><td>—</td><td><strong>4</strong></td></tr>
+<tr><td>安全编码与架构</td><td>1</td><td>1</td><td>—</td><td>1</td><td><strong>3</strong></td></tr>
+<tr><td>业务逻辑与数据校验</td><td>1</td><td>1</td><td>—</td><td>—</td><td><strong>2</strong></td></tr>
+<tr><td>安全日志与错误处理</td><td>—</td><td>—</td><td>—</td><td>2</td><td><strong>2</strong></td></tr>
+<tr><td>匿名接口处置</td><td>—</td><td>—</td><td>—</td><td>1</td><td><strong>1</strong></td></tr>
+<tr><td>授权与访问控制</td><td>—</td><td>—</td><td>—</td><td>1</td><td><strong>1</strong></td></tr>
+<tr><td>认证与会话管理</td><td>—</td><td>—</td><td>—</td><td>1</td><td><strong>1</strong></td></tr>
+<tr><td><strong>合计</strong></td><td><strong>10</strong></td><td><strong>12</strong></td><td><strong>4</strong></td><td><strong>7</strong></td><td><strong>33</strong></td></tr>
+</tbody></table>
+<h2>二、问题清单（风险级别从高到低）</h2>
+<h3>高风险（10 项）</h3>
+<h4>问题类型：Web 前端与 API 安全（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>1</td><td><strong>2.3.3</strong></td><td>[规范不符合项] 文件上传白名单/路径穿越防护</td><td>/user/sfzUpload 身份证图片上传仍无扩展名/大小/MIME 白名单校验（UserServiceImpl.java:1529-1546 仅判空后 uploadFileToFtp），该接口挂 @ControllerToken（缓解：需有效会话）且被验签豁免（H5SignatureFilt…</td><td>限期整改并复测。要求：文件上传采用白名单限制类型、校验文件内容、限制上传目录权限，禁止上传目录具有执行权限；文件下载与路径访问须校验路径穿越。</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：业务逻辑与数据校验（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>2</td><td><strong>2.2.1</strong></td><td>[规范不符合项] 关键业务参数服务端完整性校验</td><td>H5 验签密钥仍直接取自调用方可控的 tradeMode 头（SignatureUtil.java:114-116 getH5Secret 原样返回），攻击者可按相同算法自签（POST 签名串仅含其已知 body、GET 仅含其自填头，SignatureUtil.java:37-51）；签名串无服…</td><td>限期整改并复测。要求：关键业务参数（价格、数量、账户、订单状态、权限标识）在服务端进行完整性校验，防止关键参数篡改。</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：安全编码与架构（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>3</td><td><strong>2.8.4</strong></td><td>[规范不符合项] 无调试代码/后门/逻辑炸弹/外链</td><td>生产构件内仍保留测试直通后门代码路径共 3 处：requestNo=88888888 + h5Test=1 时免短信核验进入改密流程——重置登录密码（PasswordServiceImpl.java:68）、修改交易密码（UserServiceImpl.java:1175）、手机号换密（UserS…</td><td>上线前必须修复（红线，不可豁免）。要求：代码中不得残留调试代码、后门、逻辑炸弹、恶意程序或无关外链；程序资源库的修改、更新、发布须授权批准并严格版本控制。</td><td><strong>是</strong></td></tr>
+</tbody></table>
+<h4>问题类型：密码学应用（4 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>4</td><td><strong>2.6.1</strong></td><td>[规范不符合项] 敏感数据加密、禁弱算法</td><td>AESUtil 仍使用 Cipher.getInstance("AES") 默认 ECB 模式（AESUtil.java:38、:94），密钥由硬编码常量 SHA-256 派生并保留 SHA1PRNG 兜底（AESUtil.java:24、:107-126）；已用于业务响应字段加解密（Abstra…</td><td>上线前必须修复（红线，不可豁免）。要求：敏感数据存储与传输加密；采用标准、现行的算法、协议与密钥长度，禁止使用已被破解或弱算法（如 MD5、SHA-1、DES、RC4 用于安全场…</td><td><strong>是</strong></td></tr>
+<tr><td>5</td><td><strong>2.6.2</strong></td><td>[规范不符合项] 禁止硬编码密钥/口令/私钥</td><td>已整改项：sm2.req.private.key 已改为 Jasypt ENC() 密文（application.properties）；ftp.upload.password 各环境 ENC()；redis 口令改 RSA 加密存储。残留项：datasource.fcc.password 在 s…</td><td>上线前必须修复（红线，不可豁免）。要求：禁止硬编码密钥、口令、证书私钥于源代码或配置文件；密钥须有生成、分发、存储、轮换、销毁的生命周期管理。</td><td><strong>是</strong></td></tr>
+<tr><td>6</td><td><strong>2.6.5</strong></td><td>[规范不符合项] TLS 1.2+ 与证书校验</td><td>出站通道仍有 31 处明文 http（application-{prod,gray,uat,sit}.properties 中台 http://18.x:35001、UserInterceptor.java:45 http:// 跳转等），FTP 通道为明文 ftp，Redis 未启用 TLS，j…</td><td>上线前必须修复（红线，不可豁免）。要求：传输层强制 TLS 1.2 及以上，校验证书与信任链，禁用不安全协议与套件。</td><td><strong>是</strong></td></tr>
+<tr><td>7</td><td><strong>BUG-01</strong></td><td>[代码级 Bug] AES 默认 ECB 模式 + 硬编码密钥常量 + SHA1PRNG 旧派生（未整改）</td><td><code>fsp-core/src/main/java/com/ect/fsp/core/utils/secret/AESUtil.java:38</code> :24 硬编码 32 位密钥常量 encodeRules；:38/:94 Cipher.getInstance("AES") 未指定模式即 ECB/PKCS…</td><td>改 AES/GCM（随机 96bit IV）或 AES/CBC+随机 IV+HMAC；密钥移出源码走 KMS/配置注入并立即轮换</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：数据保护与个人信息（2 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>8</td><td><strong>2.7.1</strong></td><td>[规范不符合项] 敏感数据范围与信任边界</td><td>信任边界已显著收敛（上次审计缺口已整改：/restful/midware/** 匿名透传、/sync/* 匿名触发均已消除，见 2.5.1），但仍有：38 个匿名接口对外可达性无网关证据（gateway.json 证据 0 条）不可判；/zytoetrade/zhywtqyjgbc 匿名且接收原始…</td><td>上线前必须修复（红线，不可豁免）。要求：明确应用中的敏感数据、隐私数据范围及有权访问的用户范围，划定信任边界，禁止敏感数据跨越信任边界。</td><td><strong>是</strong></td></tr>
+<tr><td>9</td><td><strong>2.7.3</strong></td><td>[规范不符合项] 日志不记录明文口令/完整卡号/身份证号</td><td>残留 2 处敏感日志：SM2 私钥 hex 完整写入 info 日志（PwdEncryptUtils.java:144 generateKey 方法，本分支无生产调用方，为开发测试工具方法，但方法随 fsp-core 生产构件发布）；SFTP 私钥文件路径完整入日志（etrade/etrade-b…</td><td>上线前必须修复（红线，不可豁免）。要求：合理确定个人信息处理的操作权限，减少对敏感数据的非必要访问；日志中不得记录明文口令、完整卡号、身份证号等敏感信息，必要的支付账号以部分屏蔽…</td><td><strong>是</strong></td></tr>
+</tbody></table>
+<h4>问题类型：第三方组件与供应链（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>10</td><td><strong>2.10.1</strong></td><td>[规范不符合项] SBOM、漏洞组件不引入、及时升级</td><td>log4j 2.25.3（pom.xml:48 parent 属性统一管理）：log4j-core 4 个 MEDIUM CVE（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CVE-2026-49844，修复 2…</td><td>限期整改并复测。要求：建立第三方组件与开源软件清单（SBOM），对其安全性进行评估，不引入存在已知漏洞或不可接受风险的组件，及时升级存在漏洞的版本。</td><td>—</td></tr>
+</tbody></table>
+<h3>中风险（12 项）</h3>
+<h4>问题类型：Web 前端与 API 安全（2 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>11</td><td><strong>BUG-07</strong></td><td>[代码级 Bug] /user/sfzUpload 上传无扩展名/大小/MIME 白名单</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/etrade/biz/user/impl/UserServiceImpl.java:1529</code> sfzUpload 仅判空即 uploadFileToFtp，无文件类型/大小/Content-Type 校验；…</td><td>白名单扩展名（jpg/png/jpeg）+ 大小上限 + 魔数校验；FTP 模板名服务端生成（现状已生成 ftpName 则确认不可控）</td><td>—</td></tr>
+<tr><td>12</td><td><strong>2.3.1</strong></td><td>[规范不符合项] 安全响应头与 CORS 策略</td><td>4 处 @CrossOrigin 未限定 origin（等价任意来源）：ZyToWechatContorller.java:25、UserController.java:367、:380、:392；server.error.include-stacktrace=never 已配置，未见 CSP/H…</td><td>限期整改并复测。要求：统一设置安全响应头（Content-Security-Policy、X-Content-Type-Options、X-Frame-Opti…</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：业务逻辑与数据校验（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>13</td><td><strong>ATK-01</strong></td><td>[攻击链] H5 验签密钥仍取调用方自填头：签名层可被合法构造</td><td>影响：签名作为完整性/防篡改/防伪层形同虚设：任何掌握公开算法的调用方都能为任意请求构造合法签名，配合已持有 token 进入全部 token 接口；缓解已存在：v1(HmacSHA1) 已硬拒绝（:120/:156）、token 仍为第二道门禁、登录/短信链有频控锁定；利用难度：低；前置：可访问…</td><td>密钥改为服务端按渠道分配的高熵密钥（配置/KMS），禁止取自请求参数；签名串纳入服务端可信时间戳与一次性 nonce 并校验有效期；固定 HmacSHA256；异常分支直接 401 终止</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：安全编码与架构（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>14</td><td><strong>2.8.3</strong></td><td>[规范不符合项] 并发同步、异常不暴露堆栈</td><td>Exceptions.java:34 异常信息疑似直接返回；bug_scan.json 检出异常吞噬候选若干项未见统一处置；缓解：server.error.include-stacktrace=never（application.properties:29）+ 全局异常统一 WeChatBizEx…</td><td>限期整改并复测。要求：并发与共享数据访问具备同步控制，避免竞态、死锁；异常处理不暴露堆栈跟踪与系统内部信息。</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：密码学应用（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>15</td><td><strong>BUG-02</strong></td><td>[代码级 Bug] 数据源口令与 H5 AES 密钥在 4 套环境配置中仍为明文</td><td><code>etrade/etrade-web/src/main/resources/application-sit.properties:92</code> h5.post.aes.key 明文 16 位 hex（sit:92/uat:98/local:69）；datasource.fcc.password 在 si…</td><td>全部改 Jasypt ENC()/KMS 注入；轮换 DB 口令、h5 AES 密钥与 SM2 密钥对（历史泄露者必换）；git 历史凭据 purge 或接受风险留痕</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：第三方组件与供应链（7 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>16</td><td><strong>BUG-03</strong></td><td>[代码级 Bug] log4j 2.25.3 存在 5 个 MEDIUM CVE，另有新引入 jasypt-spring-boot 3.0.5 的 1 个 LOW</td><td><code>pom.xml:48</code> parent pom 统一 log4j.version=2.25.3（:48），OSV 查到 log4j-core 4 个 MEDIUM（CVE-2026-34477/34478/34479/34480，修复 2.25.4）、log4j-api 1 个 MEDIUM（CV…</td><td>升级 log4j 至 2.26.1（api+core 同步）、jasypt-spring-boot 至修复版本；升级后回归日志/异步 Appender 行为</td><td>—</td></tr>
+<tr><td>17</td><td><strong>CVE-2026-34477</strong></td><td>[组件漏洞] Apache Log4j Core: <code>verifyHostName</code> attribute silently ignored in TLS configuration</td><td>org.apache.logging.log4j:log4j-core@2.25.3</td><td>升级至 2.25.4</td><td>—</td></tr>
+<tr><td>18</td><td><strong>CVE-2026-34478</strong></td><td>[组件漏洞] Apache Log4j Core: log injection in <code>Rfc5424Layout</code> due to silent configuration incompati…</td><td>org.apache.logging.log4j:log4j-core@2.25.3</td><td>升级至 2.25.4</td><td>—</td></tr>
+<tr><td>19</td><td><strong>CVE-2026-34479</strong></td><td>[组件漏洞] Apache Log4j 1 to Log4j 2 bridge: silent log event loss in Log4j1XmlLayout due to unescap…</td><td>org.apache.logging.log4j:log4j-core@2.25.3</td><td>升级至 2.25.4</td><td>—</td></tr>
+<tr><td>20</td><td><strong>CVE-2026-34480</strong></td><td>[组件漏洞] Apache Log4j Core: Silent log event loss in XmlLayout due to unescaped XML 1.0 forbidden …</td><td>org.apache.logging.log4j:log4j-core@2.25.3</td><td>升级至 2.25.4</td><td>—</td></tr>
+<tr><td>21</td><td><strong>CVE-2026-49844</strong></td><td>[组件漏洞] Apache Log4j API: Improper encoding of non-finite floating-point values during MapMessage…</td><td>org.apache.logging.log4j:log4j-api@2.25.3</td><td>升级至 2.25.5、2.26.1</td><td>—</td></tr>
+<tr><td>22</td><td><strong>2.10.3</strong></td><td>[规范不符合项] 自动化漏洞比对与静态分析、外包源码后门审查</td><td>本次审计已执行 OSV 漏洞比对与静态规则扫描，但项目仓库内未见常态化的自动化漏洞比对/静态分析 CI 配置，持续性要求无法由代码证实</td><td>限期整改并复测。要求：使用自动化工具对依赖进行已知漏洞库比对与静态分析；外包软件交付时要求提供源代码并审查后门与隐蔽信道。</td><td>—</td></tr>
+</tbody></table>
+<h3>低风险（4 项）</h3>
+<h4>问题类型：Web 前端与 API 安全（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>23</td><td><strong>BUG-06</strong></td><td>[代码级 Bug] @CrossOrigin 未限定 origin（4 处）</td><td><code>etrade/etrade-web/src/main/java/com/ect/fsp/etrade/controller/UserController.java:367</code> UserController :367/:380/:392 与 ZyToWechatContorller :25 裸 @C…</td><td>显式 allowedOrigins 业务域名白名单，或统一由网关 CORS 策略管理</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：数据保护与个人信息（2 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>24</td><td><strong>BUG-04</strong></td><td>[代码级 Bug] SM2 私钥 hex 完整写入 info 日志（开发工具方法随生产构件发布）</td><td><code>fsp-core/src/main/java/com/ect/fsp/core/utils/PwdEncryptUtils.java:144</code> generateKey 内 log.info 打印 privateKeyHex 全文；本分支已无生产调用方（仅测试/开发使用自身 generateKey…</td><td>删除日志输出或改为仅打印密钥摘要指纹；将该工具方法移出 fsp-core 主构件</td><td>—</td></tr>
+<tr><td>25</td><td><strong>BUG-05</strong></td><td>[代码级 Bug] SFTP 私钥文件路径完整入日志</td><td><code>etrade/etrade-biz/src/main/java/com/ect/fsp/core/utils/SFTPUtils.java:137</code> login() 中 log.info 打印私钥文件完整路径（privateKey 变量），暴露密钥文件位置信息</td><td>只打印掩码（最后 3 位）或不打印</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：第三方组件与供应链（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>26</td><td><strong>CVE-2026-9370</strong></td><td>[组件漏洞] jasypt-spring-boot Uses a One-Way Hash without a Salt</td><td>com.github.ulisesbocchio:jasypt-spring-boot@3.0.5</td><td>关注上游修复版本并做缓解</td><td>—</td></tr>
+</tbody></table>
+<h3>待确认风险（7 项）</h3>
+<h4>问题类型：匿名接口处置（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>27</td><td><strong>匿名接口 ×1</strong></td><td>[匿名接口] 其余 1 个匿名接口未关闭（/zytoetrade/zhywtqyjgbc）</td><td>见 endpoint_disposition.md 逐条表</td><td>逐条给出处置意见（业务必需/网关拦截须附证据；否则补鉴权）</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：安全日志与错误处理（2 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>28</td><td><strong>2.9.1</strong></td><td>[待确认条款] 安全事件日志可追溯、留存≥6个月</td><td>工具未命中；未命中不等于符合，须人工复核 SEMI/MANUAL 维度</td><td>补采证据后重新判定；在此之前不得对外宣称通过</td><td>—</td></tr>
+<tr><td>29</td><td><strong>2.9.2</strong></td><td>[待确认条款] 日志集中防篡改、异常监测告警</td><td>工具未命中；未命中不等于符合，须人工复核 SEMI/MANUAL 维度</td><td>补采证据后重新判定；在此之前不得对外宣称通过</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：安全编码与架构（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>30</td><td><strong>ATK-03</strong></td><td>[待验证攻击链] test 直通后门：requestNo=88888888 + h5Test=1 时免短信核验改密（3 处残留）</td><td>前置条件（待验证）：h5Test=1（当前五环境 sit/uat/gray/prod/local 均为 0，开关级缓解有效）</td><td>先验证前置条件：只读核对 PasswordServiceImpl.java:66-70、UserServiceImpl.java:1173-1176、:2192-2195 分支逻辑与五环境 properties 的 h5Test 值</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：授权与访问控制（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>31</td><td><strong>ATK-02</strong></td><td>[待验证攻击链] 招行回调 /zytoetrade/zhywtqyjgbc：匿名 + 原始参数直传 + 信任中台验签</td><td>前置条件（待验证）：服务端口对该来源可达（gateway.json 证据 0 条，不可判）；中台/招行验签策略细节不可见（源码外信任依赖）</td><td>先验证前置条件：只读核对 ZyToWechatContorller.java:24-27 与 WebConfig.java 拦截器注册；向中台/运维侧索取回调验签策略与网关路由证据（不发起请求）</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：数据保护与个人信息（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>32</td><td><strong>2.7.4</strong></td><td>[待确认条款] 高风险场景事前 PIA、代码落实措施</td><td>工具未命中；未命中不等于符合，须人工复核 SEMI/MANUAL 维度</td><td>补采证据后重新判定；在此之前不得对外宣称通过</td><td>—</td></tr>
+</tbody></table>
+<h4>问题类型：认证与会话管理（1 项）</h4>
+<table><thead><tr><th>#</th><th>编号</th><th>问题</th><th>依据 / 位置</th><th>处理要求</th><th>红线</th></tr></thead><tbody>
+<tr><td>33</td><td><strong>ATK-04</strong></td><td>[待验证攻击链] 验证码核验侧无本地尝试上限（发送侧频控已限制撞码空间）</td><td>前置条件（待验证）：攻击者已获取某手机号的一段验证码发送窗口（yzmfs 频控：24h≤10 条/号、IP 24h≤50）</td><td>先验证前置条件：只读核对 UserServiceImpl.java:454-490 无失败计数写法；向中台侧索取验证码核验失败策略证据</td><td>—</td></tr>
+</tbody></table>
+<h2>三、说明</h2>
+<ol><li>风险级别口径：规范不符合项取判定矩阵的最终缺陷级（含 5.2 上调）；攻击链取影响级；组件漏洞取 OSV 严重度；代码级 Bug 取 attack_paths.json 的 <code>severity</code>（未填则记未定级）；匿名透传接口未处置按高风险列出。</li><li>红线 = 规范 6.2 不可豁免项的不符合，必须上线前修复。</li><li>问题类型取规范条款所属的问题域（输入验证/认证与会话/密码学应用/数据保护/授权/供应链…）；攻击链与代码级 Bug 并入其首选条款的问题域，「问题」列以 [攻击链] / [代码级 Bug] 区分。同一缺陷可能同时体现为规范不符合项与攻击链，整改时按代码位置合并处理，验收时两边都要关闭。</li><li>本汇总不改变任何结论；判定依据以 judgment.json 为准。</li></ol></div></body></html>

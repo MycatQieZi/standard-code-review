@@ -268,7 +268,9 @@ def make_issue(kind, source_key, title, severity, basis="", action="", location=
         "history": [],
     }
     if extra:
-        for key in ("rule_id", "clause", "confidence", "waived", "waiver_ref", "component", "fixed_versions"):
+        for key in ("rule_id", "clause", "confidence", "waived", "waiver_ref", "component", "fixed_versions",
+                    "freshness", "verification_method", "dynamic_verification", "reviewed_commit",
+                    "reviewer", "chain_hash"):
             if key in extra:
                 issue[key] = extra[key]
     return issue
@@ -323,16 +325,46 @@ def collect_current_issues(out, root="", target_commit=""):
         if not loc:
             loc = dict(evidence_dict(p.get("evidence")))
         confirmed = p.get("confidence") == "已证实"
-        add(make_issue("攻击链" if confirmed else "待验证攻击链", p.get("id"), p.get("title"),
-                       SEV_MAP.get(p.get("impact_level"), "pending"), p.get("impact", ""), p.get("fix", ""), loc,
-                       verification="verified" if confirmed else "pending", root=root,
-                       extra={"artifact": "redteam.json", "confidence": p.get("confidence")}))
+        current = p.get("_status") == "采信" and p.get("freshness") == "current"
+        verification = p.get("verification") or {}
+        issue = make_issue(
+            "攻击链" if confirmed else "待验证攻击链", p.get("id"), p.get("title"),
+            SEV_MAP.get(p.get("impact_level"), "pending"), p.get("impact", ""), p.get("fix", ""), loc,
+            verification="verified" if confirmed and current else "pending", root=root,
+            extra={"artifact": "redteam.json", "confidence": p.get("confidence"),
+                   "freshness": p.get("freshness", "unbound"), "verification_method": "static",
+                   "dynamic_verification": verification.get("dynamic", "not_executed"),
+                   "reviewed_commit": verification.get("reviewed_commit", ""),
+                   "reviewer": verification.get("reviewer", ""), "chain_hash": p.get("chain_hash", "")})
+        evidence_chain = []
+        for index, step in enumerate(p.get("steps", []) or [], 1):
+            if not isinstance(step, dict):
+                continue
+            raw = step.get("evidence")
+            for e in (raw if isinstance(raw, list) else [raw]):
+                if isinstance(e, dict) and e.get("file"):
+                    entry = dict(e)
+                    entry["step"] = index
+                    entry["action"] = step.get("action", "")
+                    evidence_chain.append(entry)
+        if not evidence_chain:
+            for e in (p.get("evidence") if isinstance(p.get("evidence"), list) else [p.get("evidence")]):
+                if isinstance(e, dict) and e.get("file"):
+                    evidence_chain.append(dict(e))
+        issue["evidence_chain"] = evidence_chain
+        add(issue)
     for b in rt.get("bugs", []) or []:
+        current = b.get("_status") == "采信" and b.get("freshness") == "current"
+        verification = b.get("verification") or {}
         add(make_issue("代码级 Bug", b.get("id"), b.get("title"), b.get("severity") or "unrated",
                        b.get("why", ""), b.get("fix", ""),
                        {"file": b.get("file"), "line": b.get("line"), "snippet": b.get("snippet", "")},
-                       verification="verified" if b.get("confidence") == "已证实" else "pending", root=root,
-                       extra={"artifact": "redteam.json", "confidence": b.get("confidence")}))
+                       verification="verified" if b.get("confidence") == "已证实" and current else "pending", root=root,
+                       extra={"artifact": "redteam.json", "confidence": b.get("confidence"),
+                              "freshness": b.get("freshness", "unbound"), "verification_method": "static",
+                              "dynamic_verification": verification.get("dynamic", "not_executed"),
+                              "reviewed_commit": verification.get("reviewed_commit", ""),
+                              "reviewer": verification.get("reviewer", ""), "chain_hash": b.get("chain_hash", "")}))
 
     vl = load_json(os.path.join(out, "vulns.json"), {}) or {}
     for c in vl.get("components", []) or []:
@@ -405,8 +437,12 @@ def merge_issue_history(current, previous, target_commit, mode="full", renames=N
                 prev = candidates[0]
         if prev is not None:
             old_status = prev.get("status", "open")
-            if mode == "incremental" and old_status in CLOSED_STATUSES | {"waived"} and not item.get("fresh_evidence"):
-                # 继承的旧 judgment/redteam/vulns 不是新证据，不能把已关闭或已豁免问题重新打开。
+            historical_input = item.get("freshness") not in ("", "current") or (
+                (item.get("source_refs") or [{}])[0].get("artifact") == "redteam.json" and
+                item.get("verification") != "verified")
+            if old_status in CLOSED_STATUSES | {"waived", "fixed_pending"} and not item.get("fresh_evidence") and (
+                    mode == "incremental" or historical_input):
+                # 继承/待复核的旧红队输入不是新证据，不能改变关闭、豁免或待关闭状态。
                 used.add(prev.get("issue_id"))
                 merged.append(prev)
                 continue
@@ -475,6 +511,8 @@ def apply_recheck(issues, rechecks):
             issue["status"] = row["status"]
         if row.get("verification"):
             issue["verification"] = row["verification"]
+        if row.get("freshness"):
+            issue["freshness"] = row["freshness"]
         if row.get("evidence"):
             issue["evidence"].update(row["evidence"])
         issue["history"] = (issue.get("history") or []) + [{
@@ -540,11 +578,19 @@ def issue_counts(issues):
 
 
 def write_issues(run_dir, issues, target_commit, baseline_commit="", warnings=None):
+    judgment_path = os.path.join(run_dir, "judgment.json")
+    source_artifact_hashes = {}
+    for name in ("judgment.json", "redteam.json", "vulns.json", "license_check.json", "endpoint_disposition.json"):
+        path = os.path.join(run_dir, name)
+        if os.path.isfile(path):
+            source_artifact_hashes[name] = file_sha256(path)
     doc = {
-        "schema": "code-audit/issues/v1",
+        "schema": "code-audit/issues/v2",
         "generated_at": utcnow(),
         "target_commit": target_commit,
         "baseline_commit": baseline_commit,
+        "source_judgment_sha256": source_artifact_hashes.get("judgment.json", ""),
+        "source_artifact_sha256": source_artifact_hashes,
         "counts": issue_counts(issues),
         "warnings": warnings or [],
         "issues": issues,
@@ -570,7 +616,7 @@ def build_manifest(run_id, run_dir, mode, root, project, target_commit, compatib
         "root_full_audit_id": root_full_audit_id or (run_id if mode == "full" else ""),
         "compatibility": compatibility,
         "coverage": coverage or {},
-        "artifacts": sorted([f for f in os.listdir(run_dir) if os.path.isfile(os.path.join(run_dir, f))]),
+        "artifacts": sorted(set(f for f in os.listdir(run_dir) if os.path.isfile(os.path.join(run_dir, f))) | {"manifest.json"}),
     }
     if extra:
         manifest.update(extra)

@@ -1,0 +1,40 @@
+<section class="content-section" id="matrix" data-title="41 条规则逐条对照">
+<div class="section-heading"><div class="section-number">07</div><div><span class="section-kicker">RULE-BY-RULE MATRIX · 41 RULES</span><h2>41 条规则，一条一条对照</h2><p>把两份判定矩阵放在同一条款上。变化只有 6 条，全部由“不符合”转为“符合”；其余 35 条判定保持不变。可按条款、要求、判定与级别筛选，也可只看本次红线。</p></div></div>
+
+<div class="filter-panel" aria-label="41 条规则筛选">
+<div class="filter-row">
+<div class="field grow"><label for="ruleSearch">搜索条款、要求或关键词</label><input id="ruleSearch" type="search" placeholder="例如：2.4.1、验签、个人信息" autocomplete="off"></div>
+<div class="field"><label for="oldVerdict">上次判定</label><select id="oldVerdict"><option value="all">全部判定</option><option value="符合">符合</option><option value="不符合">不符合</option><option value="不适用">不适用</option><option value="待人工确认">待人工确认</option></select></div>
+<div class="field"><label for="newVerdict">本次判定</label><select id="newVerdict"><option value="all">全部判定</option><option value="符合">符合</option><option value="不符合">不符合</option><option value="不适用">不适用</option><option value="待人工确认">待人工确认</option></select></div>
+<div class="field"><label for="ruleLevel">级别</label><select id="ruleLevel"><option value="all">全部级别</option><option value="L1">L1</option><option value="L2">L2</option></select></div>
+<div class="field"><label for="ruleChange">变化 / 重点</label><select id="ruleChange"><option value="all">全部变化</option><option value="flip">转为符合（6）</option><option value="still">仍不符合（12）</option><option value="redline">本次红线（6）</option></select></div>
+</div>
+<div class="filter-meta">
+<span id="ruleCount" aria-live="polite">显示 41 / 41 条规则</span>
+<div class="filter-buttons">
+<button class="filter-chip active" type="button" data-quick="all">全部 41</button>
+<button class="filter-chip" type="button" data-quick="flip">转为符合 6</button>
+<button class="filter-chip" type="button" data-quick="still">仍不符合 12</button>
+<button class="filter-chip" type="button" data-quick="redline">本次红线 6</button>
+<button class="filter-chip" type="button" id="resetRules">重置筛选</button>
+</div>
+</div>
+</div>
+
+<div class="tag-row" style="margin:12px 0 8px" aria-label="判定与标签图例">
+<span class="tag tag-green">符合</span><span class="tag tag-red">不符合</span><span class="tag tag-gray">不适用</span><span class="tag tag-amber">待人工确认</span><span class="tag tag-red">本次红线</span><span class="tag">L1 / L2</span>
+</div>
+<p class="table-note">“缺陷级”为各报告 2.3 矩阵原文的“基础 → 最终”，不是本页重新计算；例如 2.2.3 上次为 high → medium，本次为 high → -。</p>
+
+<div class="table-wrap">
+<table class="data-table rules-table" id="ruleTable" aria-label="两次审计 41 条规则逐条对照">
+<caption class="sr-only">两次审计 41 条规则逐条对照：条款、要求、级别、上次判定、本次判定、缺陷级与变化。</caption>
+<thead><tr><th scope="col">条款</th><th scope="col">要求</th><th scope="col">级别</th><th scope="col">上次判定</th><th scope="col">本次判定</th><th scope="col">缺陷级（上次 → 本次）</th><th scope="col">变化</th></tr></thead>
+<tbody>
+<!--__RULE_ROWS__-->
+</tbody>
+</table>
+</div>
+<div class="empty-state" id="ruleEmpty">没有符合条件的规则。可以清空搜索词、放宽判定条件，或点击“重置筛选”。</div>
+<p class="table-note">两次判定矩阵的 41 条规则一一对齐；表格只读取报告数据，不重新判定。若需查看某条规则的详细理由，可回到 <a href="#flips">转为符合</a>、<a href="#residual">仍未通过</a> 或两份原始报告。</p>
+</section>

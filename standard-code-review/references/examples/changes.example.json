@@ -1,0 +1,30 @@
+{
+  "schema": "code-audit/changes/v1",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "repository_root": "/workspace/demo",
+  "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "commits": [
+    {"commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "author": "reviewer", "date": "2026-12-24T15:00:00+08:00", "subject": "Update demo"}
+  ],
+  "files": [
+    {
+      "status": "M",
+      "status_detail": "M",
+      "path": "src/main/java/demo/Demo.java",
+      "old_path": "",
+      "added_lines": 2,
+      "deleted_lines": 1,
+      "binary": false,
+      "hunks": ["@@ -10 +10,2 @@"],
+      "signals": []
+    }
+  ],
+  "summary": {"commits": 1, "files": 1, "added": 0, "modified": 1, "deleted": 0, "renamed": 0, "binary": 0},
+  "tracked_worktree_clean": true,
+  "untracked_files": [],
+  "signals_analysis_complete": true,
+  "not_reviewed": [],
+  "paths_relative_to": "/workspace/demo",
+  "outside_files": []
+}

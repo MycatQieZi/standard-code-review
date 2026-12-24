@@ -1,0 +1,26 @@
+{
+  "schema": "code-audit/summary/v1",
+  "generated_at": "2026-12-24T16:00:00+08:00",
+  "project": "demo",
+  "conclusion": "未能形成结论",
+  "sources": ["判定矩阵 41 条", "问题生命周期台账 1 条"],
+  "missing_sources": ["redteam.json", "vulns.json", "license_check.json", "endpoint_disposition.json"],
+  "severity_counts": {"critical": 0, "high": 1, "medium": 0, "low": 0, "unrated": 0, "pending": 0},
+  "redline_count": 1,
+  "items": [
+    {
+      "kind": "新增初筛候选",
+      "severity": "high",
+      "type": "密码学应用",
+      "id": "I-0123456789abcdef",
+      "issue_id": "I-0123456789abcdef",
+      "issue_status": "new",
+      "first_seen_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "title": "2.6.2 密钥与凭据",
+      "basis": "src/main/java/demo/Demo.java 命中硬编码凭据候选",
+      "action": "人工确认候选是否构成真实缺陷",
+      "redline": true,
+      "note": "来自 issues.json 生命周期台账"
+    }
+  ]
+}

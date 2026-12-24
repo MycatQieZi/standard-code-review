@@ -1,0 +1,15 @@
+{
+  "R-SEC-2.1.1": {
+    "verdict": "符合",
+    "reason": "相关查询均使用参数化方式，已逐行核对",
+    "evidence": ["src/main/java/demo/Demo.java:32"]
+  },
+  "_review": {
+    "reviewed_files": ["src/main/java/demo/Demo.java"],
+    "not_reviewed": ["部署网关运行时配置"],
+    "notes": "源码证据已核对，运行时证据另由部署侧提供"
+  },
+  "_endpoints": {
+    "/api/open": {"disposition": "open_by_design", "evidence": "业务评审记录#12"}
+  }
+}

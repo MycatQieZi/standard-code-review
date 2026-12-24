@@ -1,0 +1,95 @@
+<section class="content-section" id="priorities" data-title="优先序与边界">
+<div class="section-heading"><div class="section-number">09</div><div><span class="section-kicker">PRIORITIES · BOUNDARIES · SIGN-OFF</span><h2>优先序与边界：下一次 judge 之前，怎么读这份对照</h2><p>本次报告仍把整改分成 P0–P3。与上次相比，P0 由“8 条红线 + 3 条已证实攻击链 + 匿名透传接口”收窄为“6 条红线”；但 6 条红线一条未少，P3 的 3 条待确认也仍在。</p></div></div>
+
+<div class="table-wrap">
+<table class="data-table cmp-table" aria-label="整改优先序两次审计对照">
+<thead><tr><th scope="col">优先级</th><th scope="col">上次（2026-12-18）</th><th scope="col">本次（2026-12-23）</th><th scope="col">差异</th></tr></thead>
+<tbody>
+<tr><td><strong>P0</strong> 上线前必须修复</td><td>8 条红线 + 攻击链 ATK-01、ATK-02、ATK-03 + 匿名透传接口 <code>ANY /restful/midware/**</code></td><td><strong>6 条红线：</strong>2.6.1、2.6.2、2.6.5、2.7.1、2.7.3、2.8.4</td><td>红线 8→6；移出 2.4.1、2.7.2；旧 P0 中的 ATK-01/02/03 与匿名透传接口未再单列</td></tr>
+<tr><td><strong>P1</strong> 限期整改</td><td>10 条：2.2.1、2.2.3、2.3.1、2.3.2、2.3.3、2.5.1、2.5.2、2.8.3、2.10.1、2.10.3</td><td><strong>6 条：</strong>2.2.1、2.3.1、2.3.3、2.8.3、2.10.1、2.10.3</td><td>2.2.3、2.3.2、2.5.1、2.5.2 转为符合后移出</td></tr>
+<tr><td><strong>P2</strong> 待验证项与代码级 Bug</td><td>攻击链 ATK-05、ATK-04、ATK-06 + BUG-01~06</td><td>攻击链 <strong>ATK-03、ATK-02、ATK-04</strong> + <strong>BUG-01~07</strong></td><td>旧 ATK-05→新 ATK-03；旧 ATK-06 消除；新 ATK-02 新增；Bug 6→7</td></tr>
+<tr><td><strong>P3</strong> 待人工确认</td><td>3 条待人工确认/未执行</td><td>3 条待人工确认（2.7.4、2.9.1、2.9.2）</td><td>不变</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="priority-grid">
+<div class="priority-card" style="--priority:var(--red)">
+<h3>P0 · 上线前必须修复</h3>
+<p class="priority-sub">红线不符合 + 高危已证实攻击链；规范 6.2 不可豁免。</p>
+<ul>
+<li><code>2.6.1</code> 敏感数据加密、禁弱算法</li>
+<li><code>2.6.2</code> 禁止硬编码密钥/口令/私钥</li>
+<li><code>2.6.5</code> TLS 1.2+ 与证书校验</li>
+<li><code>2.7.1</code> 敏感数据范围与信任边界</li>
+<li><code>2.7.3</code> 日志不记录明文口令/完整卡号/身份证号</li>
+<li><code>2.8.4</code> 无调试代码/后门/逻辑炸弹/外链</li>
+</ul>
+<p class="table-note"><a href="#redlines">查看 6 条红线的本次判定理由 →</a></p>
+</div>
+<div class="priority-card" style="--priority:var(--amber)">
+<h3>P1 · 限期整改</h3>
+<p class="priority-sub">其他不符合项；整改后复测。</p>
+<ul>
+<li><code>2.2.1</code> 关键业务参数服务端完整性校验（high）</li>
+<li><code>2.3.1</code> 安全响应头与 CORS 策略（medium）</li>
+<li><code>2.3.3</code> 文件上传白名单/路径穿越防护（high）</li>
+<li><code>2.8.3</code> 并发同步、异常不暴露堆栈（medium）</li>
+<li><code>2.10.1</code> SBOM、漏洞组件不引入、及时升级（high）</li>
+<li><code>2.10.3</code> 自动化漏洞比对与静态分析、外包源码后门审查（medium）</li>
+</ul>
+<p class="table-note"><a href="#p1">查看 P1 的本次判定理由 →</a></p>
+</div>
+<div class="priority-card" style="--priority:var(--blue)">
+<h3>P2 · 待验证项与代码级 Bug</h3>
+<p class="priority-sub">先补证据/回归；其中 <code>2.4.1</code>、<code>2.5.1</code> 有待回写项。</p>
+<ul>
+<li>攻击链 ATK-03（test 后门）→ 2.8.4 已覆盖、2.4.1 需回写</li>
+<li>攻击链 ATK-02（招行回调）→ 2.5.1 需回写、2.7.1/2.3.1 已覆盖</li>
+<li>攻击链 ATK-04（核验侧无尝试上限）→ 2.4.1 需回写</li>
+<li>代码级 Bug BUG-01…BUG-07</li>
+</ul>
+<p class="table-note">ATK-01 未在 P2 单列；其对应条款 2.6.2 在 P0、2.2.1 在 P1。<a href="#chains">查看攻击链 →</a> · <a href="#bugs">查看 Bug →</a></p>
+</div>
+<div class="priority-card" style="--priority:var(--violet)">
+<h3>P3 · 待人工确认</h3>
+<p class="priority-sub">未形成结论的条款不参与“通过”判定。</p>
+<ul>
+<li><code>2.7.4</code> 高风险场景事前 PIA、代码落实措施</li>
+<li><code>2.9.1</code> 安全事件日志可追溯、留存≥6 个月</li>
+<li><code>2.9.2</code> 日志集中防篡改、异常监测告警</li>
+</ul>
+<p class="table-note">3 条待确认、未执行 0；须补采证据后重跑 judge；在此之前不得对外宣称通过。<a href="#pending">查看待确认表 →</a></p>
+</div>
+</div>
+
+<div class="callout neutral" style="margin-top:18px"><strong>带走这 5 条：</strong>
+<ul class="clean-list">
+<li>两次结论都是“不通过”；红线 8→6，当前仍有 6 条红线不符合。</li>
+<li>6 条转为符合；0 条新增不符合；没有“符合→不符合”的回落；10 条不适用与 3 条待确认均未变化。</li>
+<li><code>2.4.1</code>（ATK-03、ATK-04）与 <code>2.5.1</code>（ATK-02）虽判“符合”，但红队回写表要求重新 judge，不能当作最终闭环。</li>
+<li>旧匿名透传 <code>/restful/midware/**</code> 与旧 <code>/sync</code> 匿名触发已确认消除；旧 H5 验签、test 后门、短信核验链路仍以不同形态存在，另新列招行回调匿名直传。</li>
+<li>3 条待人工确认、依赖树/许可证未执行、网关证据 0、疑似脱敏副本（2/42→3/49）仍未闭环。</li>
+</ul>
+</div>
+
+<h3 class="subheading" id="boundaries">边界、限制与签署</h3>
+<div class="callout warning"><strong>这些边界在两次报告中都写明：</strong>
+<ol class="clean-list">
+<li><strong>工具初筛不构成结论：</strong>AUTO 命中仅为初筛，须人工复核（规范 3.2）。</li>
+<li><strong>攻击者视角不改变判定：</strong>结论以判定矩阵为准；已证实攻击链须回写 overrides 重新 judge。</li>
+<li><strong>评分非规范：</strong>合规度/风险指数是实现层趋势度量，不决定结论与门禁，不得对外称合规评分/认证。</li>
+<li><strong>只读：</strong>全流程不改被审项目、不生成可执行载荷、不对目标系统发起请求。</li>
+<li><strong>证据脱敏：</strong>凭据/证件/卡号在报告中以 [REDACTED] 等占位符呈现。</li>
+<li><strong>人工判定准入：</strong>「符合」必须附 evidence 证据位置，「不适用」必须写实质理由，豁免必须附 waiver_ref；未通过准入校验的判定按「待人工确认」处理（judge.py 默认严格模式）。</li>
+<li><strong>脱敏副本：</strong>被审目录若为脱敏副本（sanitization.status=sanitized_suspected），硬编码密钥、口令强度、传输加密等配置类结论对真实仓库不成立，须复核。</li>
+</ol>
+</div>
+
+<div class="evidence-note">
+<p><strong>审计范围（本次）：</strong>fsp-parent domestication_v1.0.2 分支全部源码与配置（fsp-core / fsp-support / etrade 三模块）；适用级别 L2、规则库 1.0.0。</p>
+<p><strong>审计人员 / 签发：</strong>AI辅助审计（code-audit 工具链，人工判定复核）；报告签发：审计负责人签字待补 ｜ 日期：2026-12-23T16:33:59+08:00。上次同样由 AI 辅助审计、审计负责人签字待补，日期为 2026-12-18T11:32:54+08:00。</p>
+<p><strong>证据清单：</strong>报告随附 stack、vulns、findings、judgment、report、surface、auth_coverage、exposure、mechanism、identity、sinks、redteam、deps_tree、history_secrets、gateway、coverage、endpoint_disposition、outbound、secrets、sanitization 等；其余证据（代码版本与提交记录、人工工作底稿、外包交付与恶检记录、安全测试/验收报告、残余风险签字页）由审计组按实际情况补齐。</p>
+<p><strong>本页的定位：</strong>对照整理，不是第三次审计；不修改两份原报告，不新增或撤销任何判定。若做治理决策，请以两份原始 <code>final_report</code> 及其判定矩阵、红队回写与签字页为准。</p>
+</div>
+</section>

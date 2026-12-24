@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "project": "demo",
+    "root": "/workspace/demo",
+    "out": "/workspace/demo-audit/runs/bbbbbbbbbbbb-20261224T080000.000000Z",
+    "level": "L1",
+    "audit_mode": "incremental",
+    "baseline_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "target_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "started_at": "2026-12-24T15:59:00+08:00",
+    "finished_at": "2026-12-24T16:00:00+08:00",
+    "boundary": "基线+增量；非全量复验"
+  },
+  "steps": [
+    {"step": "screen", "title": "局部规则初筛", "desc": "仅扫描变更文件", "status": "done", "reason": "", "artifacts": ["delta_findings.json"]},
+    {"step": "auth", "title": "鉴权覆盖分析", "desc": "基线快照证据", "status": "inherited", "reason": "本轮未重新执行", "artifacts": ["auth_coverage.json"]}
+  ]
+}

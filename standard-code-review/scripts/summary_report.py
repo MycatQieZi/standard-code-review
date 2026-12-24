@@ -25,8 +25,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 try:
     from report import md_to_html
+    from audit_snapshot import file_sha256
 except Exception:  # pragma: no cover
     md_to_html = None
+    file_sha256 = None
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "unrated": 4, "pending": 5}
 SEV_LABEL = {"critical": "严重", "high": "高", "medium": "中", "low": "低", "unrated": "未定级", "pending": "待确认"}
@@ -38,6 +40,12 @@ TYPE_OF_BUG = "代码级缺陷"
 TYPE_OF_SUPPLY = "第三方组件与供应链"
 TYPE_OF_ENDPOINT = "匿名接口处置"
 RULE_DOMAIN_DEFAULT = "其它"
+SOURCE_ARTIFACT_OF_KIND = {
+    "规范不符合项": "judgment.json", "待确认条款": "judgment.json",
+    "攻击链": "redteam.json", "待验证攻击链": "redteam.json", "代码级 Bug": "redteam.json",
+    "组件漏洞": "vulns.json", "许可证/恶意包": "license_check.json",
+    "匿名透传接口": "endpoint_disposition.json", "匿名接口": "endpoint_disposition.json",
+}
 
 
 def utcnow():
@@ -74,10 +82,12 @@ def collect(out, rules_path):
     by_clause = clause_index(rules)
     items, sources, missing = [], [], []
 
-    def add(kind, sev, typ, iid, title, basis, action, redline=False, note="", match_key=""):
+    def add(kind, sev, typ, iid, title, basis, action, redline=False, note="", match_key="", freshness="current",
+            verified_current=True):
         items.append({"kind": kind, "severity": sev, "type": typ or RULE_DOMAIN_DEFAULT, "id": iid,
                       "title": clip(title, 90), "basis": clip(basis, 150), "action": clip(action, 150),
-                      "redline": redline, "note": note, "match_key": match_key or str(iid or "")})
+                      "redline": redline, "note": note, "match_key": match_key or str(iid or ""),
+                      "freshness": freshness, "verified_current": verified_current})
 
     jd = jload(os.path.join(out, "judgment.json"))
     if jd:
@@ -109,21 +119,35 @@ def collect(out, rules_path):
             refs = p.get("rule_refs") or []
             r = next((by_clause[c] for c in refs if c in by_clause), {})
             typ = r.get("domain") or RULE_DOMAIN_DEFAULT  # 并入首选条款的问题域；kind 列仍标注「攻击链」
-            if p.get("confidence") == "已证实":
+            freshness = p.get("freshness", "unbound")
+            current = p.get("_status") == "采信" and freshness == "current"
+            if current and p.get("confidence") == "已证实":
                 add("攻击链", IMPACT_TO_SEV.get(p.get("impact_level"), "high"), typ, p.get("id", ""), p.get("title", ""),
                     "影响：%s；利用难度：%s；前置：%s" % (p.get("impact", ""), p.get("difficulty", ""),
                                                    "；".join(p.get("prerequisites") or []) or "无"), p.get("fix", ""))
-            else:
+            elif current:
                 add("待验证攻击链", "pending", typ, p.get("id", ""), p.get("title", ""),
                     "前置条件（待验证）：" + ("；".join(p.get("prerequisites") or []) or "未写"),
-                    "先验证前置条件：" + p.get("verify", ""))
+                    "先验证前置条件：" + p.get("verify", ""), verified_current=False)
+            else:
+                # 保持原问题类型和 source_key 以便关联台账，但风险级别降为待确认。
+                add("攻击链" if p.get("confidence") == "已证实" else "待验证攻击链", "pending", typ,
+                    p.get("id", ""), p.get("title", ""),
+                    "；".join(p.get("_review_reasons") or []) or "历史结论尚未按当前版本复核",
+                    "重新核对完整证据链与前置条件；不得按本轮已证实处理", freshness=freshness,
+                    note="历史/过期/冲突待复核", verified_current=False)
         for b in rt.get("bugs", []):
-            sev = OVERRIDE_SEV.get(b.get("severity"), "unrated")
+            freshness = b.get("freshness", "unbound")
+            current = b.get("_status") == "采信" and freshness == "current"
+            sev = (OVERRIDE_SEV.get(b.get("severity"), "unrated")
+                   if current and b.get("confidence") == "已证实" else "pending")
             refs = b.get("rule_refs") or []
             r = next((by_clause[c] for c in refs if c in by_clause), {})
             add("代码级 Bug", sev, r.get("domain") or "%s · %s" % (TYPE_OF_BUG, b.get("type") or "其他"),
                 b.get("id", ""), b.get("title", ""), "`%s:%s` %s" % (b.get("file", ""), b.get("line", ""), b.get("why", "")),
-                b.get("fix", ""))
+                b.get("fix", "") if current else "重新核对当前代码证据；不得按本轮已证实处理",
+                freshness=freshness, note="" if current else "历史/过期/冲突待复核",
+                verified_current=current and b.get("confidence") == "已证实")
     else:
         missing.append("redteam.json")
 
@@ -153,6 +177,8 @@ def collect(out, rules_path):
                 f.get("name", ""), f.get("version", ""), f.get("detail", "")), f.get("purl", ""), f.get("action", ""),
                 match_key="%s|%s|%s" % (f.get("purl") or f.get("name"), f.get("version"), f.get("type")))
         sources.append("许可证检查 %d 项发现" % len(lc.get("findings", [])))
+    else:
+        missing.append("license_check.json")
 
     ep = jload(os.path.join(out, "endpoint_disposition.json"))
     if ep:
@@ -169,6 +195,8 @@ def collect(out, rules_path):
                 "其余 %d 个匿名接口未关闭（%s）" % (len(rest), "、".join(sorted({r.get("path", "") for r in rest})[:5]) + ("…" if len(rest) > 5 else "")),
                 "见 endpoint_disposition.md 逐条表", "逐条给出处置意见（业务必需/网关拦截须附证据；否则补鉴权）")
         sources.append("匿名接口 %d 个（未关闭 %d）" % (ep.get("stats", {}).get("anonymous", 0), ep.get("stats", {}).get("open", 0)))
+    else:
+        missing.append("endpoint_disposition.json")
 
     items.sort(key=lambda x: (SEV_ORDER[x["severity"]], x["type"], not x["redline"], x["kind"], x["id"]))
     return items, sources, missing
@@ -183,6 +211,7 @@ def attach_issue_identity(items, out, rules_path):
     rules = load_rules(rules_path)
     by_clause = clause_index(rules)
     matched = set()
+    active_items = []
     for item in items:
         candidates = [i for i in issues if i.get("kind") == item.get("kind")]
         found = None
@@ -198,11 +227,29 @@ def attach_issue_identity(items, out, rules_path):
         if found is not None:
             item["issue_id"] = found.get("issue_id")
             item["issue_status"] = found.get("status")
+            if found.get("status") in ("new", "open") and item.get("freshness") not in ("", "current"):
+                item["issue_status"] = item.get("freshness")
             item["first_seen_commit"] = found.get("first_seen_commit", "")
             matched.add(found.get("issue_id"))
+            source_name = SOURCE_ARTIFACT_OF_KIND.get(item.get("kind"), "")
+            source_hashes = doc.get("source_artifact_sha256") or {}
+            expected_hash = source_hashes.get(source_name, "")
+            if source_name == "judgment.json" and not expected_hash:
+                expected_hash = doc.get("source_judgment_sha256", "")
+            current_hash = file_sha256(os.path.join(out, source_name)) if (
+                source_name and file_sha256 and os.path.isfile(os.path.join(out, source_name))) else ""
+            synchronized = bool(expected_hash and expected_hash == current_hash)
+            if found.get("status") in ("fixed", "obsolete") and (synchronized or not item.get("verified_current", True)):
+                continue  # 已同步关闭，或非当前已验证证据的旧输入，均不能重新进入整改待办。
+            if found.get("status") in ("fixed", "obsolete") and not synchronized:
+                # 单跑 judge 后旧 issues 可能未更新：当前活跃判定优先，不能隐藏红线/高危问题。
+                item["issue_status"] = "current"
+                item["note"] = (item.get("note", "") + "；issues.json 与当前 judgment 未同步，按当前判定保留").strip("；")
         else:
             item.setdefault("issue_id", "")
-            item.setdefault("issue_status", "current")
+            item.setdefault("issue_status", item.get("freshness") if item.get("freshness") not in ("", "current") else "current")
+        active_items.append(item)
+    items = active_items
     # 局部初筛候选和待关闭问题不一定存在于本轮正式来源中，但必须保留为待办。
     for issue in issues:
         if issue.get("issue_id") in matched:
@@ -299,6 +346,11 @@ def main():
     args = ap.parse_args()
     items, sources, missing = collect(args.out, args.rules)
     items = attach_issue_identity(items, args.out, args.rules)
+    issues_doc = jload(os.path.join(args.out, "issues.json"))
+    if issues_doc:
+        sources.append("问题生命周期台账 %d 条" % len(issues_doc.get("issues", [])))
+    else:
+        missing.append("issues.json（无法附加稳定问题ID与生命周期）")
     jd = jload(os.path.join(args.out, "judgment.json")) or {}
     conclusion = (jd.get("conclusion") or {}).get("verdict")
     md = build_md(items, sources, missing, args, conclusion)

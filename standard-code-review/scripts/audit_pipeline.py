@@ -90,7 +90,7 @@ def run_step(script, args, timeout=900):
 # --------------------------------------------------------------------------- #
 def step_table(steps):
     rows = ["| 步骤 | 内容 | 状态 | 产物 |", "|---|---|---|---|"]
-    label = {"done": "已执行", "failed": "执行失败", "skipped": "未执行（前置缺失）",
+    label = {"done": "已执行", "partial": "部分完成（含待复核项）", "failed": "执行失败", "skipped": "未执行（前置缺失）",
              "not_executed": "未执行", "inherited": "基线继承（本轮未重跑）"}
     for s in steps:
         rows.append("| %s | %s | %s%s | %s |" % (
@@ -271,6 +271,44 @@ def sec_audit(out):
     return lines
 
 
+def rt_current(item):
+    return item.get("_status") == "采信" and item.get("freshness") == "current"
+
+
+def rt_lifecycle_status(out, item, bug=False):
+    """历史项遵循台账；当前新证据只有来源 hash 失配时才可越过旧关闭状态。"""
+    doc = jload(os.path.join(out, "issues.json")) or {}
+    kind = "代码级 Bug" if bug else ("攻击链" if item.get("confidence") == "已证实" else "待验证攻击链")
+    source_key = item.get("id", "")
+    status = ""
+    for issue in doc.get("issues", []) or []:
+        identity = issue.get("identity") or {}
+        if issue.get("kind") == kind and identity.get("source_key") == source_key:
+            status = issue.get("status", "")
+            break
+    if not status:
+        return ""
+    if not rt_current(item):
+        return status  # stale/inherited 不会因产物元数据漂移而改变生命周期。
+    expected = (doc.get("source_artifact_sha256") or {}).get("redteam.json", "")
+    redteam_path = os.path.join(out, "redteam.json")
+    if not expected or not os.path.isfile(redteam_path):
+        return ""
+    from audit_snapshot import file_sha256
+    return status if file_sha256(redteam_path) == expected else ""
+
+
+def rt_closed(out, item, bug=False):
+    return rt_lifecycle_status(out, item, bug=bug) in ("fixed", "obsolete")
+
+
+def rt_display_status(out, item, bug=False):
+    status = rt_lifecycle_status(out, item, bug=bug)
+    if status in ("new", "open"):
+        return item.get("freshness", "unbound")
+    return status or item.get("freshness", "unbound")
+
+
 def sec_redteam(out):
     lines = ["## 三、攻击者视角（红队推演）", ""]
     rt = jload(os.path.join(out, "redteam.json"))
@@ -338,14 +376,18 @@ def sec_redteam(out):
                   "须补写攻击链后重跑 `redteam.py`。", ""]
         return lines
 
-    paths = rt.get("paths", [])
-    bugs = rt.get("bugs", [])
+    all_paths = rt.get("paths", [])
+    all_bugs = rt.get("bugs", [])
+    paths = [p for p in all_paths if rt_current(p) and not rt_closed(out, p)]
+    bugs = [b for b in all_bugs if rt_current(b) and not rt_closed(out, b, bug=True)]
+    review_paths = [p for p in all_paths if not rt_current(p) and not rt_closed(out, p)]
+    review_bugs = [b for b in all_bugs if not rt_current(b) and not rt_closed(out, b, bug=True)]
     rp = rt.get("rejected_paths", [])
     rb = rt.get("rejected_bugs", [])
     lines += ["### 3.5 攻击链（按修复优先序）", "",
-              "- 采信 %d 条（已证实 %d / 待验证 %d）；未采信 %d 条。" % (
+              "- 本轮采信 %d 条（静态已证实 %d / 待验证 %d）；待复核 %d 条；未采信 %d 条。" % (
                   len(paths), sum(1 for p in paths if p.get("confidence") == "已证实"),
-                  sum(1 for p in paths if p.get("confidence") == "待验证"), len(rp)), ""]
+                  sum(1 for p in paths if p.get("confidence") == "待验证"), len(review_paths), len(rp)), ""]
     if paths:
         lines += ["| 优先级 | ID | 攻击链 | 影响 | 难度 | 置信度 | 对应条款 | 修复要点 |",
                   "|---|---|---|---|---|---|---|---|"]
@@ -369,8 +411,20 @@ def sec_redteam(out):
     else:
         lines += ["无采信的代码级 Bug。", ""]
 
+    if review_paths or review_bugs:
+        lines += ["### 3.7 历史继承 / 证据过期 / 冲突待复核项", ""]
+        for p in review_paths:
+            lines.append("- 攻击链 %s %s（%s）：%s" % (
+                p.get("id", ""), p.get("title", ""), rt_display_status(out, p),
+                "；".join(p.get("_review_reasons") or [])))
+        for b in review_bugs:
+            lines.append("- Bug %s %s（%s）：%s" % (
+                b.get("id", ""), b.get("title", ""), rt_display_status(out, b, bug=True),
+                "；".join(b.get("_review_reasons") or [])))
+        lines += ["", "> 待复核项不属于本轮已证实结论；证据变化本身也不等于已修复。", ""]
+
     if rp or rb:
-        lines += ["### 3.7 未采信项（证据不足/条款不存在）", ""]
+        lines += ["### 3.8 未采信项（证据不足/条款不存在）", ""]
         for x in rp:
             lines.append("- 攻击链 %s %s：%s" % (x.get("id", ""), x.get("title", ""), "；".join(x.get("_rejected_reasons", []))))
         for x in rb:
@@ -493,7 +547,11 @@ def sec_actions(out):
     bad = [m for m in matrix if m["verdict"] == "不符合"]
     red = [m for m in bad if not m["waivable"]]
     other = [m for m in bad if m["waivable"]]
-    paths = (rt or {}).get("paths", [])
+    all_paths = (rt or {}).get("paths", [])
+    paths = [p for p in all_paths if rt_current(p) and not rt_closed(out, p)]
+    review_paths = [p for p in all_paths if not rt_current(p) and not rt_closed(out, p)]
+    bugs = [b for b in (rt or {}).get("bugs", []) if rt_current(b) and not rt_closed(out, b, bug=True)]
+    review_bugs = [b for b in (rt or {}).get("bugs", []) if not rt_current(b) and not rt_closed(out, b, bug=True)]
 
     lines += ["### P0 上线前必须修复（红线不符合 + 高危已证实攻击链）", ""]
     if red:
@@ -529,10 +587,18 @@ def sec_actions(out):
         for p in pend:
             lines.append("- 攻击链 %s %s（待验证）：%s" % (p.get("id", ""), p.get("title", ""),
                                                      "；".join(p.get("prerequisites") or []) or "须先验证前置条件"))
-    for b in (rt or {}).get("bugs", []):
+    for b in bugs:
         lines.append("- 代码级 Bug %s（%s，%s:%s）：%s" % (
             b.get("id", ""), b.get("type", ""), b.get("file", ""), b.get("line", ""), b.get("fix", "")))
-    if not pend and not (rt or {}).get("bugs"):
+    for p in review_paths:
+        lines.append("- 攻击链 %s %s（%s，待复核）：%s" % (
+            p.get("id", ""), p.get("title", ""), p.get("freshness", "unbound"),
+            "；".join(p.get("_review_reasons") or [])))
+    for b in review_bugs:
+        lines.append("- 代码级 Bug %s（%s，待复核）：%s" % (
+            b.get("id", ""), rt_display_status(out, b, bug=True),
+            "；".join(b.get("_review_reasons") or [])))
+    if not pend and not bugs and not review_paths and not review_bugs:
         lines.append("- 无。")
     lines.append("")
 
@@ -581,9 +647,13 @@ def build_final(out, args, steps, started):
     else:
         lines += ["- 规范符合性结论：未能形成（判定步骤未产出）"]
     if rt:
-        ps = rt.get("paths", [])
-        lines += ["- 攻击者视角：采信攻击链 %d 条（已证实 %d 条），代码级 Bug %d 个；最优先：%s"
-                  % (len(ps), sum(1 for p in ps if p.get("confidence") == "已证实"), len(rt.get("bugs", [])),
+        all_ps = rt.get("paths", [])
+        ps = [p for p in all_ps if rt_current(p) and not rt_closed(out, p)]
+        bs = [b for b in rt.get("bugs", []) if rt_current(b) and not rt_closed(out, b, bug=True)]
+        review_count = (sum(1 for p in all_ps if not rt_current(p) and not rt_closed(out, p)) +
+                        sum(1 for b in rt.get("bugs", []) if not rt_current(b) and not rt_closed(out, b, bug=True)))
+        lines += ["- 攻击者视角：本轮采信攻击链 %d 条（静态已证实 %d 条），代码级 Bug %d 个；待复核 %d 条；最优先：%s"
+                  % (len(ps), sum(1 for p in ps if p.get("confidence") == "已证实"), len(bs), review_count,
                      ("%s %s" % (ps[0].get("id", ""), ps[0].get("title", ""))) if ps else "—")]
     else:
         lines += ["- 攻击者视角：未执行（缺 attack_paths.json），不得据此认定无攻击风险"]
@@ -902,15 +972,37 @@ def main():
     # 7) 攻击者视角推演（依赖人工撰写的 attack_paths.json）
     default_ap = P("attack_paths.json") if os.path.exists(P("attack_paths.json")) else os.path.join(out_root, "attack_paths.json")
     ap_path = args.attack_paths or (default_ap if os.path.exists(default_ap) else None)
+    auto_discovered = not bool(args.attack_paths)
     if ap_path and os.path.exists(ap_path) and os.path.abspath(ap_path) != os.path.abspath(P("attack_paths.json")):
         shutil.copy2(ap_path, P("attack_paths.json"))
         ap_path = P("attack_paths.json")
     if ap_path and os.path.exists(ap_path):
-        ok, dur, msg = run_step("redteam.py", [
+        rt_args = [
             "--root", root, "--paths", ap_path, "--judgment", P("judgment.json"),
-            "--out", P("redteam.md"), "--json", P("redteam.json"), "--html", P("redteam.html"), "--quiet"])
+            "--out", P("redteam.md"), "--json", P("redteam.json"), "--html", P("redteam.html"), "--quiet"]
+        # 只有实际读取 commit 快照时才允许用 HEAD 绑定红队结论；脏工作区/未跟踪文件
+        # 或无法建立快照时必须改用当前源码树指纹，防止“HEAD 相同、内容不同”。
+        if target_commit and scan_snapshot:
+            rt_args += ["--target-commit", target_commit]
+        findings_doc = jload(P("findings.json")) or {}
+        file_hashes = (findings_doc.get("meta") or {}).get("file_hashes")
+        if isinstance(file_hashes, dict):
+            from audit_snapshot import stable_hash
+            rt_args += ["--source-tree-hash", stable_hash(file_hashes)]
+        if auto_discovered:
+            rt_args.append("--auto-discovered")
+        if os.path.exists(P("auth_coverage.json")):
+            rt_args += ["--auth-coverage", P("auth_coverage.json")]
+        if os.path.exists(P("identity.json")):
+            rt_args += ["--identity", P("identity.json")]
+        ok, dur, msg = run_step("redteam.py", rt_args)
+        rt_doc = jload(P("redteam.json")) or {}
+        rt_meta = rt_doc.get("meta") or {}
+        review_count = rt_meta.get("review_required_paths", 0) + rt_meta.get("review_required_bugs", 0)
         add("redteam", ok, dur, msg, [P("redteam.md"), P("redteam.html"), P("redteam.json")],
-            reason="" if ok else "redteam.py 运行失败")
+            reason=("含 %d 条历史/过期/冲突项，未计入本轮已证实" % review_count) if ok and review_count else (
+                "" if ok else "redteam.py 运行失败"),
+            status="partial" if ok and review_count else None)
     else:
         add("redteam", False, 0, "attack_paths.json 不存在", [], status="not_executed",
             reason="缺少 attack_paths.json，攻击链需人工/Agent 结合 surface.json 与代码撰写")

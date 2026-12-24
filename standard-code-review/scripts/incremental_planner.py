@@ -131,6 +131,8 @@ def recheck_previous_issues(root, previous_issues, changes, plan):
         if old.get("status") in CLOSED_STATUSES:
             continue
         issue = json.loads(json.dumps(old))
+        is_redteam = issue.get("kind") in ("攻击链", "待验证攻击链", "代码级 Bug") or any(
+            ref.get("artifact") == "redteam.json" for ref in issue.get("source_refs", []) or [])
         evidence = issue.get("evidence") or {}
         old_path = norm_path(evidence.get("file"))
         path = renames.get(old_path, old_path)
@@ -143,6 +145,10 @@ def recheck_previous_issues(root, previous_issues, changes, plan):
             "note": "关联证据未变更，继承历史结论",
             "evidence": {"file": path} if path else {},
         }
+        if is_redteam:
+            result["verification"] = "pending"
+            result["freshness"] = "inherited"
+            result["note"] = "红队结论仅继承为待复核，不视为本轮重新验证"
         if not path:
             rows.append(result)
             continue
@@ -158,7 +164,10 @@ def recheck_previous_issues(root, previous_issues, changes, plan):
         raw_hash = evidence.get("raw_line_hash")
         if not raw_hash:
             result.update({"verification": "pending", "note": "文件已变更但旧报告缺少原始证据指纹，保持问题打开并待人工复核"})
-            if result["status"] != "waived":
+            if is_redteam:
+                result["freshness"] = "stale"
+                result["note"] = "红队旧报告缺少原始证据指纹；保持原生命周期并等待完整复核"
+            if result["status"] != "waived" and not (is_redteam and result["status"] == "fixed_pending"):
                 result["status"] = "open"
             rows.append(result)
             continue
@@ -169,11 +178,16 @@ def recheck_previous_issues(root, previous_issues, changes, plan):
                 matched_line = idx
                 break
         if matched_line:
-            if result["status"] != "waived":
+            if result["status"] != "waived" and not (is_redteam and result["status"] == "fixed_pending"):
                 result["status"] = "open"
-            result["verification"] = "verified"
-            result["note"] = "变更后仍定位到原始证据行；问题保持打开"
+            result["verification"] = "pending" if is_redteam else "verified"
+            result["note"] = ("变更后仍定位到原始证据行，但完整攻击链未重新复核" if is_redteam
+                              else "变更后仍定位到原始证据行；问题保持打开")
             result["evidence"].update({"line": matched_line})
+        elif is_redteam:
+            result.update({"status": "fixed_pending" if old.get("status") == "fixed_pending" else "open",
+                           "verification": "pending", "freshness": "stale",
+                           "note": "红队原始证据行已变化；完整攻击链待人工复核，不自动判为已修复"})
         else:
             result.update({"status": "fixed_pending", "verification": "pending",
                            "note": "变更后未再定位到原始证据；进入待关闭确认，不自动判为已修复"})
