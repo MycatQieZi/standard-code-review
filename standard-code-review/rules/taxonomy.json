@@ -1,0 +1,377 @@
+{
+  "version": "1.1.0",
+  "note": "缺陷类定义（taxonomy）：代码审计检出能力账本的依据。缺陷类按 OWASP Top 10 2025 / ASVS 5.0 章 / 规范条款 / GB/T 39412 四类对齐。",
+  "classes": [
+    {
+      "id": "D01",
+      "name": "鉴权缺失/默认放行",
+      "top10": [
+        "A01"
+      ],
+      "asvs": [
+        "V8"
+      ],
+      "clauses": [
+        "2.5.1",
+        "2.3.2"
+      ],
+      "detectors": [
+        "auth_coverage"
+      ],
+      "rules": [
+        "2.5.1",
+        "2.3.2"
+      ],
+      "layer": "L1"
+    },
+    {
+      "id": "D02",
+      "name": "越权/身份参数可篡改（IDOR）",
+      "top10": [
+        "A01"
+      ],
+      "asvs": [
+        "V8"
+      ],
+      "clauses": [
+        "2.3.2",
+        "2.2.1"
+      ],
+      "detectors": [
+        "identity_flow"
+      ],
+      "rules": [
+        "2.3.2",
+        "2.2.1"
+      ],
+      "layer": "L2"
+    },
+    {
+      "id": "D03",
+      "name": "任意参数透传/代理越权（含 SSRF）",
+      "top10": [
+        "A01",
+        "A10"
+      ],
+      "asvs": [
+        "V4",
+        "V12"
+      ],
+      "clauses": [
+        "2.5.1",
+        "2.6.5"
+      ],
+      "detectors": [
+        "auth_coverage"
+      ],
+      "rules": [
+        "2.5.1"
+      ],
+      "layer": "L2"
+    },
+    {
+      "id": "D04",
+      "name": "签名/验签机制失效",
+      "top10": [
+        "A02",
+        "A07"
+      ],
+      "asvs": [
+        "V11"
+      ],
+      "clauses": [
+        "2.2.1",
+        "2.6.1"
+      ],
+      "detectors": [
+        "mechanism_checks"
+      ],
+      "rules": [
+        "2.2.1"
+      ],
+      "layer": "L3"
+    },
+    {
+      "id": "D05",
+      "name": "会话/令牌机制",
+      "top10": [
+        "A07"
+      ],
+      "asvs": [
+        "V7"
+      ],
+      "clauses": [
+        "2.4.3",
+        "2.7.3"
+      ],
+      "detectors": [
+        "mechanism_checks"
+      ],
+      "rules": [
+        "2.4.3",
+        "2.7.3"
+      ],
+      "layer": "L3"
+    },
+    {
+      "id": "D06",
+      "name": "认证/口令/防爆破",
+      "top10": [
+        "A07"
+      ],
+      "asvs": [
+        "V6"
+      ],
+      "clauses": [
+        "2.4.1",
+        "2.4.2"
+      ],
+      "detectors": [
+        "mechanism_checks"
+      ],
+      "rules": [
+        "2.4.1",
+        "2.4.2"
+      ],
+      "layer": "L3"
+    },
+    {
+      "id": "D07",
+      "name": "业务逻辑/状态机/幂等",
+      "top10": [
+        "A06"
+      ],
+      "asvs": [
+        "V2"
+      ],
+      "clauses": [
+        "2.2.3"
+      ],
+      "detectors": [
+        "biz_logic_checklist"
+      ],
+      "rules": [
+        "2.2.3"
+      ],
+      "layer": "L4"
+    },
+    {
+      "id": "D08",
+      "name": "加密实现（模式/IV/随机数/密钥）",
+      "top10": [
+        "A04"
+      ],
+      "asvs": [
+        "V11"
+      ],
+      "clauses": [
+        "2.6.1",
+        "2.6.2",
+        "2.6.3"
+      ],
+      "detectors": [
+        "mechanism_checks"
+      ],
+      "rules": [
+        "2.6.1",
+        "2.6.2",
+        "2.6.3"
+      ],
+      "layer": "L0"
+    },
+    {
+      "id": "D09",
+      "name": "注入（SQL/命令/模板/表达式/XXE/日志）",
+      "top10": [
+        "A05"
+      ],
+      "asvs": [
+        "V1"
+      ],
+      "clauses": [
+        "2.1.1",
+        "2.1.4"
+      ],
+      "detectors": [
+        "sink_scan"
+      ],
+      "rules": [
+        "2.1.1",
+        "2.1.4"
+      ],
+      "layer": "L0"
+    },
+    {
+      "id": "D10",
+      "name": "文件上传/下载与路径",
+      "top10": [
+        "A01"
+      ],
+      "asvs": [
+        "V5"
+      ],
+      "clauses": [
+        "2.3.3"
+      ],
+      "detectors": [
+        "sink_scan"
+      ],
+      "rules": [
+        "2.3.3"
+      ],
+      "layer": "L0"
+    },
+    {
+      "id": "D11",
+      "name": "配置与开关/暴露面",
+      "top10": [
+        "A02"
+      ],
+      "asvs": [
+        "V13",
+        "V14"
+      ],
+      "clauses": [
+        "2.3.1",
+        "2.8.4"
+      ],
+      "detectors": [
+        "exposure_scan"
+      ],
+      "rules": [
+        "2.3.1",
+        "2.8.4"
+      ],
+      "layer": "L1"
+    },
+    {
+      "id": "D12",
+      "name": "敏感信息泄露（日志/响应/异常）",
+      "top10": [
+        "A09"
+      ],
+      "asvs": [
+        "V16"
+      ],
+      "clauses": [
+        "2.7.3",
+        "2.9.3"
+      ],
+      "detectors": [
+        "response_leak_scan"
+      ],
+      "rules": [
+        "2.7.3",
+        "2.9.3"
+      ],
+      "layer": "L0"
+    },
+    {
+      "id": "D13",
+      "name": "代码级缺陷（异常/空指针/并发/资源）",
+      "top10": [],
+      "asvs": [],
+      "clauses": [],
+      "detectors": [
+        "bug_scan"
+      ],
+      "rules": [],
+      "layer": "L4"
+    },
+    {
+      "id": "D14",
+      "name": "供应链（传递依赖/恶意包/许可证）",
+      "top10": [
+        "A03"
+      ],
+      "asvs": [
+        "V15"
+      ],
+      "clauses": [
+        "2.10.1",
+        "2.10.2"
+      ],
+      "detectors": [
+        "deps_resolve",
+        "history_secrets"
+      ],
+      "rules": [
+        "2.10.1",
+        "2.10.2"
+      ],
+      "layer": "L0"
+    },
+    {
+      "id": "D15",
+      "name": "架构信任边界（内部接口/管理口暴露）",
+      "top10": [
+        "A01",
+        "A02"
+      ],
+      "asvs": [
+        "V1",
+        "V4"
+      ],
+      "clauses": [
+        "2.5.1",
+        "2.7.1"
+      ],
+      "detectors": [
+        "auth_coverage",
+        "gateway_evidence"
+      ],
+      "rules": [
+        "2.7.1"
+      ],
+      "layer": "L1"
+    }
+  ],
+  "detector_artifacts": {
+    "auth_coverage": [
+      "auth_coverage.json"
+    ],
+    "exposure_scan": [
+      "exposure.json"
+    ],
+    "mechanism_checks": [
+      "mechanism.json"
+    ],
+    "identity_flow": [
+      "identity.json"
+    ],
+    "sink_scan": [
+      "sinks.json"
+    ],
+    "deps_resolve": [
+      "deps_tree.json"
+    ],
+    "history_secrets": [
+      "history_secrets.json"
+    ],
+    "gateway_evidence": [
+      "gateway.json"
+    ],
+    "bug_scan": [
+      "bug_scan.json"
+    ],
+    "biz_logic_checklist": [
+      "biz_logic.json"
+    ],
+    "response_leak_scan": [
+      "response_leak.json"
+    ]
+  },
+  "detector_desc": {
+    "auth_coverage": "鉴权覆盖（L1）：鉴权机制×接口覆盖 → 匿名入口 / 透传接口",
+    "exposure_scan": "暴露面与开关（L1）：测试挡板开关、debug/actuator/swagger、CORS、明文 http、默认口令",
+    "mechanism_checks": "机制体检（L3）：验签/会话/认证/频控/锁定 的「有没有 / 会不会失效」问答式检查",
+    "identity_flow": "身份参数溯源（L2）：请求身份字段（D02）是否被 token/会话重绑或校验，输出越权候选",
+    "sink_scan": "sink 扩展（L2）：SQL/命令/模板表达式/反序列化/XXE/文件路径/SSRF/日志拼接 的 source→sink 候选",
+    "deps_resolve": "传递依赖（P2）：读取/运行 mvn dependency:tree，无法执行时显式 not_executed",
+    "history_secrets": "历史提交密钥（P2）：git log -p 扫描已删除但仍在历史中的凭据（脱敏）",
+    "gateway_evidence": "网关/WAF 证据（P2）：nginx/gateway/APISIX/WAF 配置线索，无证据时声明匿名入口可达性不可判",
+    "bug_scan": "D13 代码级缺陷（L4）：异常吞噬/链式空指针/资源未关闭/static SimpleDateFormat/事务自调用 的候选清单",
+    "biz_logic_checklist": "D07 业务逻辑（L4）：资金/交易/状态变更/退款/批量/回调/日切/超时 的人工必检清单",
+    "response_leak_scan": "D12 敏感信息泄露（L0）：响应对象敏感字段/异常堆栈返回/全局异常处理器/日志打印敏感信息/错误响应系统细节"
+  }
+}
